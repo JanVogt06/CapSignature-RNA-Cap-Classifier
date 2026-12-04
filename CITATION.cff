@@ -1,0 +1,6 @@
+cff-version: 1.2.0
+title: "CapSignature: RNA-Cap-Classifier"
+message: "If you use this software, please cite it."
+authors:
+  - family-names: "Vogt"
+    given-names: "Jan"
