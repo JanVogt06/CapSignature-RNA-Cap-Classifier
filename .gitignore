@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Claude Code project memory and settings (local only)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# JetBrains IDEs
+.idea/
