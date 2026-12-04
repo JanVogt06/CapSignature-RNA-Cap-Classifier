@@ -1,0 +1,42 @@
+[project]
+name = "capsignature"
+version = "0.1.0"
+description = "Machine-learning-based classification of RNA cap modifications from nanopore signals"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Jan Vogt" }]
+requires-python = ">=3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "ruff==0.17.6",  # keep in sync with .pre-commit-config.yaml
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+
+[tool.ruff.lint]
+# DOC (pydoclint) rules are still preview rules in ruff.
+preview = true
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "N",    # pep8-naming
+    "SIM",  # flake8-simplify
+    "NPY",  # numpy-specific rules
+    "D",    # pydocstyle: docstrings must exist and be well-formed
+    "DOC",  # pydoclint: Args/Returns/Yields/Raises must match the signature
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
