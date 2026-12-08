@@ -98,6 +98,11 @@ In `/data/fass5/students/ba_jan_vogt/data/run4/`:
 | `basecalls/sequencing_summary.txt` | 2.4 GB | per-read summary table |
 | `mapping/run4_sup_v6.mapped.bam` (+ `.bai`) | 2.1 GB | sorted, indexed alignments incl. unmapped reads |
 
+A copy of these files is stored on the NAS in `Bachelorarbeit/Projekt/data/derived/run4/`
+(same sub-folders), next to the raw data folder `Bachelorarbeit/Projekt/data/rna_cap_rp4_hoefer_js/`.
+It was transferred via the Mac with `rsync -avhP` (server → Mac → NAS); file sizes were checked
+to be identical.
+
 ## Results (first QC)
 
 - dorado log: 7,400,107 reads basecalled, 63,118 filtered. The BAM and the summary contain

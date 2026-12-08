@@ -67,3 +67,12 @@ What I did, what worked and what did not.
 - Still open: the BAM file has 7,404,298 reads, but the dorado log says 7,400,107. I don't know
   yet where the difference of 4,191 reads comes from.
 - I wrote down all commands in [`run4_processing.md`](run4_processing.md).
+
+## Copy to the NAS
+
+- I can't reach the server and my NAS at the same time, so I copied the results in two steps.
+  First I copied them from sauron to a temporary folder on my Mac (`~/capsig_transfer`) with
+  rsync, then from there to the NAS. The test basecall was not copied.
+- On the NAS I added a folder `Projekt/data/derived/` next to the raw data, so my own results
+  are kept apart from the raw data. Run 4 is now in `Projekt/data/derived/run4/` (6.8 GB).
+- I checked the file sizes on the NAS against the copy on my Mac. All files are the same.
