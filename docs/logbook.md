@@ -116,3 +116,21 @@ What I did, what worked and what did not.
 - I mounted sauron read-only with `sshfs -o ro sauron:/data/fass5 ~/mnt/sauron`. The config
   module picked the `sauron_mount` profile on its own and found the run 4 files and all 67
   pod5 files. Writing to the mount is refused, as it should be.
+
+## Keeping the derived data in sync
+
+- I want the derived data on the NAS and on sauron to always be the same. My Mac can't reach
+  both at once, so I can't compare the two folders directly.
+- My rule: derived data is only made on sauron. The NAS only gets copies.
+- I wrote a small tool `capsig-manifest`. On sauron, `create` writes a file `MANIFEST.tsv`
+  with the size and SHA-256 checksum of every file of a run. The manifest is copied to the NAS
+  together with the data. There, `verify` checks every file against it and reports missing,
+  extra or changed files.
+- `create` only runs on the `sauron` profile, so I can't make a manifest from a copy by
+  mistake.
+- I added tests for the config module and the manifest tool (pytest, 12 tests). The GitHub
+  workflow now runs them too.
+- The first version printed a long Python error when no manifest existed yet. Now it prints a
+  short error message instead.
+- There is no manifest for run 4 yet. I still have to create it on sauron and copy it to the
+  NAS.

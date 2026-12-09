@@ -66,13 +66,37 @@ umount ~/mnt/sauron
 
 ## Keeping both places in sync
 
-- Raw data is never changed, so it is identical on both sides.
-- Derived data is always produced on sauron first and then copied to the NAS, via the Mac
-  (the Mac cannot reach the server and the NAS at the same time):
+Raw data is never changed, so it is identical on both sides. For derived data these rules
+apply:
 
-  ```bash
-  rsync -avhP sauron:/data/fass5/students/ba_jan_vogt/data/<run> ~/capsig_transfer/
-  rsync -avhP ~/capsig_transfer/<run> /Volumes/personal_folder/Studium/Bachelorarbeit/Projekt/data/derived/
-  ```
+1. **Derived data is only produced on sauron.** The NAS is a pure copy; nothing in
+   `derived/` is ever created or changed there.
+2. **After producing new data, write a checksum manifest on sauron.** `MANIFEST.tsv` in the
+   run folder lists every file with its size and SHA-256 checksum:
 
-- After copying, file sizes on both sides are compared.
+   ```bash
+   cd /data/fass5/students/ba_jan_vogt/CapSignature-RNA-Cap-Classifier
+   source /data/fass5/students/ba_jan_vogt/env.sh
+   uv run capsig-manifest create run4 --overwrite
+   ```
+
+   `create` only works on the `sauron` profile. `--overwrite` replaces an older manifest.
+3. **Copy the run folder (including the manifest) to the NAS via the Mac**, because the Mac
+   cannot reach the server and the NAS at the same time:
+
+   ```bash
+   rsync -avhP --checksum sauron:/data/fass5/students/ba_jan_vogt/data/<run> ~/capsig_transfer/
+   rsync -avhP --checksum ~/capsig_transfer/<run> /Volumes/personal_folder/Studium/Bachelorarbeit/Projekt/data/derived/
+   ```
+
+4. **Verify the copy on the NAS** (read-only):
+
+   ```bash
+   CAPSIG_DATA_PROFILE=nas uv run capsig-manifest verify run4
+   ```
+
+   It reports missing, extra, resized and changed files and exits with code 0 only if the NAS
+   copy matches the manifest exactly. `--quick` compares only file lists and sizes. The same
+   command with `CAPSIG_DATA_PROFILE=sauron_mount` checks the server copy from the Mac.
+
+Hidden files and macOS metadata (`.DS_Store`, `._*`) are ignored by the manifest.
