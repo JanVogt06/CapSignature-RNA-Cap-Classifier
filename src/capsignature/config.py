@@ -29,13 +29,14 @@ class DataPaths:
         raw: Original sequencing data of all runs (read-only).
         derived: Everything produced from the raw data.
         manifests: Checksum manifests of ``raw`` and ``derived``.
-        backup: Backup target that receives copies of the three folders above.
+        host: SSH host on which the folders above exist, used to copy them from another
+            machine. Empty if the folders are local.
     """
 
     raw: Path
     derived: Path
     manifests: Path
-    backup: Path
+    host: str
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ def get_paths(config: dict | None = None) -> DataPaths:
         config: Parsed configuration. If ``None``, it is loaded with :func:`load_config`.
 
     Returns:
-        The configured folders, with ``~`` expanded.
+        The configured folders, with ``~`` expanded, and the SSH host they live on.
     """
     if config is None:
         config = load_config()
@@ -95,7 +96,7 @@ def get_paths(config: dict | None = None) -> DataPaths:
         raw=Path(paths["raw"]).expanduser(),
         derived=Path(paths["derived"]).expanduser(),
         manifests=Path(paths["manifests"]).expanduser(),
-        backup=Path(paths["backup"]).expanduser(),
+        host=config.get("remote", {}).get("host", ""),
     )
 
 

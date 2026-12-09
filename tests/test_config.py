@@ -10,8 +10,9 @@ from capsignature.config import DEFAULT_CONFIG_PATH, DataPaths, get_run_paths, l
 def test_repository_config_points_to_sauron() -> None:
     """The real configuration file parses and uses the server paths."""
     config = load_config(DEFAULT_CONFIG_PATH)
-    assert set(config["paths"]) == {"raw", "derived", "manifests", "backup"}
+    assert set(config["paths"]) == {"raw", "derived", "manifests"}
     assert all(value.startswith("/data/fass5/") for value in config["paths"].values())
+    assert config["remote"]["host"] == "sauron"
     assert set(config["runs"]["run4"]) == {"pod5_dir", "basecalls", "summary", "mapped"}
 
 
@@ -26,7 +27,7 @@ def test_run_paths_are_resolved(paths: DataPaths, data_root: Path) -> None:
     assert run4.mapped == data_root / "derived/run4/mapping/run4_sup_v6.mapped.bam"
     assert run4.pod5_dir == data_root / "rna_cap_raw/raw/run4/pod5"
     assert run4.mapped.is_file()
-    assert paths.backup == data_root / "backup"
+    assert paths.host == ""
 
 
 def test_unknown_run_fails(paths: DataPaths) -> None:

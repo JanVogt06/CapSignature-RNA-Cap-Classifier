@@ -3,14 +3,16 @@
 #   raw       – original sequencing data of all runs (strictly read-only)
 #   derived   – everything we produce from it (basecalls, mappings, ...)
 #   manifests – checksum manifests of `raw` and `derived` (see `capsig-data`)
-#   backup    – backup target; receives a copy of `raw`, `derived` and `manifests`
-#               in sub-folders of the same names
 
 [paths]
 raw = "/data/fass5/reads/ont/rna_cap_rp4_hoefer_js"
 derived = "/data/fass5/students/ba_jan_vogt/data"
 manifests = "/data/fass5/students/ba_jan_vogt/manifests"
-backup = "/data/fass5/029/ba_jan_vogt"
+
+# SSH host the paths above live on. `capsig-data pull` uses it to copy the data from
+# another machine (e.g. the Mac) to a backup disk.
+[remote]
+host = "sauron"
 
 # Files of each run. `pod5_dir` is relative to `raw`, all other paths to `derived`.
 [runs.run4]

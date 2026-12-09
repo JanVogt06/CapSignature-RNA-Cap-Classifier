@@ -15,7 +15,7 @@ def data_root(tmp_path: Path) -> Path:
         tmp_path: Temporary directory provided by pytest.
 
     Returns:
-        The base directory holding ``raw``, ``derived``, ``manifests`` and ``backup``.
+        The base directory holding the raw tree, ``derived`` and ``manifests``.
     """
     pod5 = tmp_path / "rna_cap_raw" / "raw" / "run4" / "pod5"
     pod5.mkdir(parents=True)
@@ -32,7 +32,7 @@ def data_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def config_file(data_root: Path) -> Path:
-    """Write a configuration that points to the fake data.
+    """Write a configuration that points to the fake data (local, no SSH host).
 
     Args:
         data_root: Base directory created by the ``data_root`` fixture.
@@ -47,7 +47,9 @@ def config_file(data_root: Path) -> Path:
 raw = "{data_root / "rna_cap_raw"}"
 derived = "{data_root / "derived"}"
 manifests = "{data_root / "manifests"}"
-backup = "{data_root / "backup"}"
+
+[remote]
+host = ""
 
 [runs.run4]
 pod5_dir = "raw/run4/pod5"

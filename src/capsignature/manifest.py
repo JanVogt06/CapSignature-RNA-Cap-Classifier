@@ -16,6 +16,7 @@ from pathlib import Path
 
 _CHUNK_SIZE = 8 * 1024 * 1024
 _HEADER = "path\tsize\tmtime_ns\tsha256"
+_UNREADABLE_PREFIX = "# unreadable (not included): "
 
 
 @dataclass(frozen=True)
@@ -221,7 +222,7 @@ def write_manifest(
     """
     created = datetime.now(UTC).isoformat(timespec="seconds")
     lines = [f"# capsignature manifest of {root}, created {created} on {socket.gethostname()}"]
-    lines += [f"# unreadable (not included): {p}" for p in unreadable]
+    lines += [f"{_UNREADABLE_PREFIX}{p}" for p in unreadable]
     lines.append(_HEADER)
     lines += [f"{e.path}\t{e.size}\t{e.mtime_ns}\t{e.sha256}" for e in entries]
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -260,6 +261,27 @@ def read_manifest(manifest_path: Path) -> dict[str, ManifestEntry]:
         )
         entries[entry.path] = entry
     return entries
+
+
+def read_unreadable(manifest_path: Path) -> list[str]:
+    """Read the files a manifest marks as unreadable.
+
+    Args:
+        manifest_path: Path of a manifest written by :func:`write_manifest`.
+
+    Returns:
+        Relative paths of the files that could not be read when the manifest was written.
+
+    Raises:
+        FileNotFoundError: If the manifest does not exist.
+    """
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Manifest not found: {manifest_path}")
+    return [
+        line.removeprefix(_UNREADABLE_PREFIX)
+        for line in manifest_path.read_text(encoding="utf-8").splitlines()
+        if line.startswith(_UNREADABLE_PREFIX)
+    ]
 
 
 def verify_tree(
