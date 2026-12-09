@@ -134,3 +134,20 @@ What I did, what worked and what did not.
   short error message instead.
 - There is no manifest for run 4 yet. I still have to create it on sauron and copy it to the
   NAS.
+
+## Working only on the server
+
+- Switching between my Mac, the NAS and the server was too complicated. Now I work only on
+  sauron: the repository there is my working copy, and the Claude app connects to it over
+  SSH. The NAS is only a copy for safety.
+- I removed the "where am I" logic from the config. It now only has the server paths:
+  `raw`, `derived`, `manifests` and a `backup` folder (`/data/fass5/029/ba_jan_vogt`).
+- I changed the manifest tool into `capsig-data`. It keeps one manifest for all raw data and
+  one for all derived data. `capsig-data backup all` updates the manifests, copies everything
+  into the backup folder with rsync and then checks every file of the copy against the
+  manifest. Unchanged files are not hashed again, which matters for the 564 GB of raw data.
+- The backup has the same layout as my NAS folder, so the NAS can be updated with a plain
+  rsync from the backup.
+- Four small files in the raw data (`.fai` index and three helper scripts) can't be read by
+  my user. The tool lists them as a warning and leaves them out.
+- I updated the tests (16 tests) for the new config and tool.
