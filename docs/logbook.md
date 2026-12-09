@@ -110,3 +110,9 @@ What I did, what worked and what did not.
   not installed on my Mac yet. The steps are in [`data_access.md`](data_access.md).
 - I tested the module with a test config and checked that all configured paths exist on
   sauron.
+- I installed FUSE-T and sshfs on my Mac with Homebrew. At first Homebrew refused, because
+  FUSE-T comes from a third-party tap. I trusted only the two casks I need (`fuse-t` and
+  `fuse-t-sshfs`), not the whole tap, and then the installation worked.
+- I mounted sauron read-only with `sshfs -o ro sauron:/data/fass5 ~/mnt/sauron`. The config
+  module picked the `sauron_mount` profile on its own and found the run 4 files and all 67
+  pod5 files. Writing to the mount is refused, as it should be.
