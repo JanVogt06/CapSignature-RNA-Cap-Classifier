@@ -28,8 +28,8 @@ uv run pre-commit install
 
 The data is not part of the repository. All work happens on the server sauron; the data
 folders there are configured in [`config/data_paths.toml`](config/data_paths.toml) and
-resolved by `capsignature.config`. `capsig-data` keeps checksum manifests and a verified
-backup. See [`docs/data_access.md`](docs/data_access.md).
+resolved by `capsignature.config`. `capsig-data` keeps checksum manifests and makes
+verified copies (e.g. on a backup disk). See [`docs/data_access.md`](docs/data_access.md).
 
 ## Development
 

@@ -141,13 +141,19 @@ What I did, what worked and what did not.
   sauron: the repository there is my working copy, and the Claude app connects to it over
   SSH. The NAS is only a copy for safety.
 - I removed the "where am I" logic from the config. It now only has the server paths:
-  `raw`, `derived`, `manifests` and a `backup` folder (`/data/fass5/029/ba_jan_vogt`).
-- I changed the manifest tool into `capsig-data`. It keeps one manifest for all raw data and
-  one for all derived data. `capsig-data backup all` updates the manifests, copies everything
-  into the backup folder with rsync and then checks every file of the copy against the
-  manifest. Unchanged files are not hashed again, which matters for the 564 GB of raw data.
-- The backup has the same layout as my NAS folder, so the NAS can be updated with a plain
-  rsync from the backup.
+  `raw`, `derived` and `manifests`, plus the SSH host `sauron`.
+- First I built the backup so that it copies everything into a second folder on sauron. That
+  was not what I wanted: I want to mirror the data from sauron to an external disk at my Mac,
+  and from there to my NAS. The folder structure should only be created on my side.
+- So I changed the tool `capsig-data` again. `manifest` (on sauron) writes one manifest for
+  all raw data and one for all derived data. Unchanged files are not hashed again, which
+  matters for the 564 GB of raw data. `pull` (on my Mac) copies the manifests and the data
+  from sauron to a folder I give with `--to`, creates the folder structure there and then
+  checks every file against the manifests. `verify` checks the server data or any copy again.
+- The copy has the same layout as my NAS folder, so the external disk and the NAS look the
+  same.
 - Four small files in the raw data (`.fai` index and three helper scripts) can't be read by
   my user. The tool lists them as a warning and leaves them out.
-- I updated the tests (16 tests) for the new config and tool.
+- One test failed at first: a new manifest had the same size and time stamp as the old one,
+  so rsync did not copy it again. Now rsync compares the manifest files by content.
+- I updated the tests (18 tests) for the new config and tool.
