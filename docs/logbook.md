@@ -76,3 +76,13 @@ What I did, what worked and what did not.
 - On the NAS I added a folder `Projekt/data/derived/` next to the raw data, so my own results
   are kept apart from the raw data. Run 4 is now in `Projekt/data/derived/run4/` (6.8 GB).
 - I checked the file sizes on the NAS against the copy on my Mac. All files are the same.
+
+## Cleaning up on the server
+
+- I deleted the installers (the dorado archive and the Anaconda installer) and the test
+  basecall on sauron. This freed about 4.6 GB.
+- I kept the installed tools, the dorado models and the run 4 results. I will need the tools
+  and the GPU again for the signal analysis and for training, and the raw pod5 files are on the
+  server anyway. The `students` folder is not backed up, so the copy on the NAS is my backup.
+- I only needed the repository on the server to get the reference file for minimap2. Later I
+  will use it to run my notebooks and code there and update it with `git pull`.
