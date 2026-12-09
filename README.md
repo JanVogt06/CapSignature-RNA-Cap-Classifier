@@ -16,12 +16,20 @@ alignments) is not part of the repository.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/).
+Requires [uv](https://docs.astral.sh/uv/). The project uses the newest Python 3.14 release
+that uv provides (`.python-version`).
 
 ```bash
 uv sync
 uv run pre-commit install
 ```
+
+## Data
+
+The data is not part of the repository. Its location on each machine (NAS at home, the
+server sauron, or sauron mounted on the Mac) is configured in
+[`config/data_paths.toml`](config/data_paths.toml) and resolved by `capsignature.config`.
+See [`docs/data_access.md`](docs/data_access.md).
 
 ## Development
 

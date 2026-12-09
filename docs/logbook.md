@@ -86,3 +86,27 @@ What I did, what worked and what did not.
   server anyway. The `students` folder is not backed up, so the copy on the NAS is my backup.
 - I only needed the repository on the server to get the reference file for minimap2. Later I
   will use it to run my notebooks and code there and update it with `git pull`.
+
+## Python version
+
+- I started with Python 3.15, but the `pod5` package (needed to read the raw signal) has no
+  release for Python 3.15 yet. So I moved the project to Python 3.14.
+- I wanted the newest version, 3.14.11, but it came out only one day before and uv can't
+  install it yet. I set `.python-version` to `3.14`, so uv always takes the newest 3.14 it
+  knows. Right now that is 3.14.10. When uv supports 3.14.11, `uv python upgrade 3.14` is
+  enough.
+
+## Data paths
+
+- I don't want to switch my VPN to home every time I work. So I want to read the data from
+  the NAS when I'm at home and from sauron when I'm somewhere else.
+- The data has the same layout on both: one folder for the raw data and one for my derived
+  data, with the same files below them.
+- I wrote a config file `config/data_paths.toml` with one profile per place (`nas`,
+  `sauron_mount`, `sauron`) and a small module `capsignature.config`. It picks the first place
+  that is reachable, so notebooks never contain fixed paths. I can also force a place with the
+  environment variable `CAPSIG_DATA_PROFILE`.
+- To read from sauron on my Mac I need to mount the server with `sshfs` (read-only). This is
+  not installed on my Mac yet. The steps are in [`data_access.md`](data_access.md).
+- I tested the module with a test config and checked that all configured paths exist on
+  sauron.
