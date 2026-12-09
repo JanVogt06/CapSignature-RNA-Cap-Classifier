@@ -15,3 +15,5 @@ jobs:
         run: uv sync --locked
       - name: Ruff check
         run: uv run ruff check --output-format=github .
+      - name: Tests
+        run: uv run pytest

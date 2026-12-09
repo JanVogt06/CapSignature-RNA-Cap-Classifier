@@ -8,15 +8,22 @@ authors = [{ name = "Jan Vogt" }]
 requires-python = ">=3.14"
 dependencies = []
 
+[project.scripts]
+capsig-manifest = "capsignature.manifest:main"
+
 [dependency-groups]
 dev = [
     "pre-commit>=4.7.0",
+    "pytest>=9",
     "ruff==0.17.6",  # keep in sync with .pre-commit-config.yaml
 ]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
