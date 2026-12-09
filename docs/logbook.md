@@ -66,7 +66,8 @@ What I did, what worked and what did not.
   if the 5' end and the cap are still in the raw signal after the last basecalled base.
 - Still open: the BAM file has 7,404,298 reads, but the dorado log says 7,400,107. I don't know
   yet where the difference of 4,191 reads comes from.
-- I wrote down all commands in [`run4_processing.md`](run4_processing.md).
+- I wrote down all commands in a Markdown file. Later I replaced it with a notebook (see
+  "Processing notebook for run 4").
 
 ## Copy to the NAS
 
@@ -157,3 +158,33 @@ What I did, what worked and what did not.
 - One test failed at first: a new manifest had the same size and time stamp as the old one,
   so rsync did not copy it again. Now rsync compares the manifest files by content.
 - I updated the tests (18 tests) for the new config and tool.
+
+## Processing notebook for run 4
+
+- Writing the commands and numbers into a Markdown file by hand was not good enough for my
+  thesis. I want the commands, the software versions and the real outputs in one place. So the
+  whole processing of run 4 is now one notebook:
+  [`notebooks/01_run4_processing.ipynb`](../notebooks/01_run4_processing.ipynb). It downloads
+  the model, basecalls, writes the sequencing summary, maps the reads and makes a first QC
+  (reads per construct, mapping quality, read length, poly(A), 5' completeness).
+- I deleted the old Markdown file and also the old results and the dorado model on sauron. The
+  notebook makes everything again from the raw data. The old results are still on my NAS.
+- The GPU driver on sauron was updated (now 620.70 with CUDA 13.5). dorado 2.2.0 is still the
+  newest version, so I kept it. The old results were made with the same version, so I can
+  compare the numbers.
+- Basecalling takes about 45 minutes. If the browser connection breaks during that time, the
+  output of the notebook is lost. So I run the notebook without a browser in tmux with
+  `jupyter nbconvert --execute --inplace`. The outputs are still saved in the notebook.
+- Every step writes its output first under a `.partial` name and renames it only if the
+  command worked. So a broken run never leaves a file that looks complete. A step whose output
+  already exists is skipped, so I can run the QC part again without basecalling again.
+- The full log of every step goes to `data/run4/logs/`. The notebook only shows the end of it,
+  because the dorado output is long.
+- I moved the code that counts the read bases before the construct body into the package
+  (`capsignature.alignment`) and added tests for it, because I will need it again.
+- I tested the notebook with only 5,000 reads and a test config that writes to a temporary
+  folder. dorado ran fine with the new driver.
+- The first test failed at the model download: `dorado download` does not create the target
+  folder itself. The notebook stopped with an error as it should, and I fixed the command.
+- I tried to run the notebook kernel over a local socket file instead of TCP, but the kernel
+  did not start that way. I left the default setting.
