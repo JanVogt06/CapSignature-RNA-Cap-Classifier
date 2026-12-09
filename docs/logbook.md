@@ -188,3 +188,14 @@ What I did, what worked and what did not.
   folder itself. The notebook stopped with an error as it should, and I fixed the command.
 - I tried to run the notebook kernel over a local socket file instead of TCP, but the kernel
   did not start that way. I left the default setting.
+- I ran the full notebook in tmux. Basecalling took 44.7 minutes, the summary 1.2 minutes and
+  the mapping 2.6 minutes.
+- The results are the same as in my first run: 7,400,107 reads basecalled, 63,118 filtered,
+  7,404,298 records in the BAM, 86.9 % mapped and the same numbers per construct. Only one
+  value in the 5' completeness table differs by 0.1 %, which is rounding.
+- I found where most of the extra 4,191 records come from: dorado splits some reads into
+  several parts. 8,995 records come from 4,895 split reads, which gives 4,100 extra records.
+  91 are still not explained.
+- The P construct has shorter poly(A) tails (median 6 nt) than the others (9 to 10 nt).
+- I left out the checksum manifest for now and will make it later together with the copy to
+  my external disk.
