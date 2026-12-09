@@ -1,31 +1,16 @@
-# Where the data lives on each machine.
+# Data locations on the server sauron, where all work happens.
 #
-# Every profile points to the same two data trees:
-#   raw     – the original sequencing data (strictly read-only)
-#   derived – everything we produce from it (basecalls, mappings, ...)
-# Below these roots the layout is identical on every machine, so the file paths
-# in [runs.*] are written once, relative to the roots.
-#
-# Profile selection (see src/capsignature/config.py):
-#   1. the environment variable CAPSIG_DATA_PROFILE, if it is set, otherwise
-#   2. the first profile in `profile_order` whose raw and derived folders exist.
+#   raw       – original sequencing data of all runs (strictly read-only)
+#   derived   – everything we produce from it (basecalls, mappings, ...)
+#   manifests – checksum manifests of `raw` and `derived` (see `capsig-data`)
+#   backup    – backup target; receives a copy of `raw`, `derived` and `manifests`
+#               in sub-folders of the same names
 
-profile_order = ["nas", "sauron_mount", "sauron"]
-
-[profiles.nas]
-description = "Mac at home: NAS mounted via SMB"
-raw = "/Volumes/personal_folder/Studium/Bachelorarbeit/Projekt/data/rna_cap_rp4_hoefer_js"
-derived = "/Volumes/personal_folder/Studium/Bachelorarbeit/Projekt/data/derived"
-
-[profiles.sauron_mount]
-description = "Mac away from home: sauron's /data/fass5 mounted read-only via sshfs at ~/mnt/sauron"
-raw = "~/mnt/sauron/reads/ont/rna_cap_rp4_hoefer_js"
-derived = "~/mnt/sauron/students/ba_jan_vogt/data"
-
-[profiles.sauron]
-description = "Code running directly on the server sauron"
+[paths]
 raw = "/data/fass5/reads/ont/rna_cap_rp4_hoefer_js"
 derived = "/data/fass5/students/ba_jan_vogt/data"
+manifests = "/data/fass5/students/ba_jan_vogt/manifests"
+backup = "/data/fass5/029/ba_jan_vogt"
 
 # Files of each run. `pod5_dir` is relative to `raw`, all other paths to `derived`.
 [runs.run4]

@@ -4,62 +4,46 @@ from pathlib import Path
 
 import pytest
 
-from capsignature.config import DEFAULT_CONFIG_PATH, get_data_roots, get_run_paths, load_config
+from capsignature.config import DEFAULT_CONFIG_PATH, DataPaths, get_run_paths, load_config
 
 
-def test_repository_config_defines_run4() -> None:
-    """The real configuration file parses and lists the expected profiles and run."""
+def test_repository_config_points_to_sauron() -> None:
+    """The real configuration file parses and uses the server paths."""
     config = load_config(DEFAULT_CONFIG_PATH)
-    assert config["profile_order"] == ["nas", "sauron_mount", "sauron"]
+    assert set(config["paths"]) == {"raw", "derived", "manifests", "backup"}
+    assert all(value.startswith("/data/fass5/") for value in config["paths"].values())
     assert set(config["runs"]["run4"]) == {"pod5_dir", "basecalls", "summary", "mapped"}
 
 
-def test_auto_detect_skips_unreachable_profile(use_config: dict, data_tree: Path) -> None:
-    """The first reachable profile is chosen.
+def test_run_paths_are_resolved(paths: DataPaths, data_root: Path) -> None:
+    """Relative run paths are joined with the right folders.
 
     Args:
-        use_config: Active test configuration.
-        data_tree: Base directory of the fake data.
-    """
-    roots = get_data_roots()
-    assert roots.profile == "sauron"
-    assert roots.derived == data_tree / "derived_root"
-
-
-def test_run_paths_are_resolved(use_config: dict, data_tree: Path) -> None:
-    """Relative run paths are joined with the right roots.
-
-    Args:
-        use_config: Active test configuration.
-        data_tree: Base directory of the fake data.
+        paths: Active test configuration.
+        data_root: Base directory of the fake data.
     """
     run4 = get_run_paths("run4")
-    assert run4.mapped == data_tree / "derived_root/run4/mapping/run4_sup_v6.mapped.bam"
-    assert run4.pod5_dir == data_tree / "raw_root/raw/pod5"
+    assert run4.mapped == data_root / "derived/run4/mapping/run4_sup_v6.mapped.bam"
+    assert run4.pod5_dir == data_root / "rna_cap_raw/raw/run4/pod5"
     assert run4.mapped.is_file()
+    assert paths.backup == data_root / "backup"
 
 
-def test_forced_unreachable_profile_fails(
-    use_config: dict, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Forcing a profile whose folders are missing raises a clear error.
-
-    Args:
-        use_config: Active test configuration.
-        monkeypatch: Pytest helper to set environment variables.
-    """
-    monkeypatch.setenv("CAPSIG_DATA_PROFILE", "unreachable")
-    with pytest.raises(FileNotFoundError, match="not reachable"):
-        get_data_roots()
-
-
-def test_unknown_run_and_profile_fail(use_config: dict) -> None:
-    """Unknown names raise ``KeyError``.
+def test_unknown_run_fails(paths: DataPaths) -> None:
+    """An unknown run name raises ``KeyError``.
 
     Args:
-        use_config: Active test configuration.
+        paths: Active test configuration.
     """
     with pytest.raises(KeyError, match="Unknown run"):
         get_run_paths("run9")
-    with pytest.raises(KeyError, match="Unknown data profile"):
-        get_data_roots(profile="laptop")
+
+
+def test_missing_config_fails(tmp_path: Path) -> None:
+    """A missing configuration file raises ``FileNotFoundError``.
+
+    Args:
+        tmp_path: Temporary directory provided by pytest.
+    """
+    with pytest.raises(FileNotFoundError):
+        load_config(tmp_path / "missing.toml")

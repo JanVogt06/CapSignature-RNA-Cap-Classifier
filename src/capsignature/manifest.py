@@ -1,37 +1,21 @@
-"""Checksum manifests that keep the derived data identical on sauron and the NAS.
+"""Checksum manifests of data folders.
 
-Derived data is always produced on sauron and then copied to the NAS. Because the Mac can
-never reach both places at the same time, the two copies cannot be compared directly.
-Instead, a manifest (``MANIFEST.tsv``) listing every file with its size and SHA-256
-checksum is written next to the data on sauron and copied along with it. Any copy can then
-be checked against the manifest on its own.
-
-Command line usage::
-
-    capsig-manifest create run4    # on sauron, after new data was produced
-    capsig-manifest verify run4    # anywhere, e.g. at home against the NAS
+A manifest lists every file of a folder tree with its size, modification time and SHA-256
+checksum. It is used to prove that a copy (e.g. the backup) is identical to the original,
+byte for byte. Manifests are plain tab-separated text files.
 """
 
-import argparse
 import hashlib
+import os
 import socket
-import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from capsignature.config import get_data_roots
-
-MANIFEST_NAME = "MANIFEST.tsv"
-"""File name of the manifest inside a run folder."""
-
-SOURCE_PROFILE = "sauron"
-"""The only profile on which manifests may be created: derived data originates there."""
-
 _CHUNK_SIZE = 8 * 1024 * 1024
-_HEADER = "path\tsize\tsha256"
+_HEADER = "path\tsize\tmtime_ns\tsha256"
 
 
 @dataclass(frozen=True)
@@ -39,24 +23,40 @@ class ManifestEntry:
     """One file listed in a manifest.
 
     Attributes:
-        path: Path relative to the run folder, with ``/`` as separator.
+        path: Path relative to the tree root, with ``/`` as separator.
         size: File size in bytes.
+        mtime_ns: Modification time in nanoseconds, used to skip re-hashing unchanged files.
         sha256: Hex-encoded SHA-256 checksum of the file content.
     """
 
     path: str
     size: int
+    mtime_ns: int
     sha256: str
 
 
 @dataclass
+class FileListing:
+    """Files found below a tree root.
+
+    Attributes:
+        readable: Relative paths of files that can be read.
+        unreadable: Relative paths of files without read permission. They cannot be hashed
+            or copied and are reported separately.
+    """
+
+    readable: list[str] = field(default_factory=list)
+    unreadable: list[str] = field(default_factory=list)
+
+
+@dataclass
 class VerificationResult:
-    """Outcome of comparing a folder with its manifest.
+    """Outcome of comparing a folder tree with a manifest.
 
     Attributes:
         checked: Number of files that were compared.
-        missing: Files listed in the manifest but not present in the folder.
-        extra: Files present in the folder but not listed in the manifest.
+        missing: Files listed in the manifest but not present in the tree.
+        extra: Readable files present in the tree but not listed in the manifest.
         size_mismatch: Files whose size differs from the manifest.
         checksum_mismatch: Files whose content differs from the manifest.
     """
@@ -69,7 +69,7 @@ class VerificationResult:
 
     @property
     def ok(self) -> bool:
-        """Whether the folder matches the manifest exactly.
+        """Whether the tree matches the manifest exactly.
 
         Returns:
             ``True`` if no file is missing, extra or different.
@@ -77,38 +77,45 @@ class VerificationResult:
         return not (self.missing or self.extra or self.size_mismatch or self.checksum_mismatch)
 
 
-def _is_ignored(relative: Path) -> bool:
-    """Decide whether a file is left out of manifests.
+def is_ignored(relative: Path) -> bool:
+    """Decide whether a file is left out of manifests and backups.
 
-    Hidden files and macOS metadata (``.DS_Store``, ``._*`` AppleDouble files) appear on the
-    NAS but are not part of the data, and the manifest does not list itself.
+    Hidden files and macOS metadata (``.DS_Store``, ``._*`` AppleDouble files) are not part
+    of the data.
 
     Args:
-        relative: Path of the file relative to the run folder.
+        relative: Path of the file relative to the tree root.
 
     Returns:
         ``True`` if the file is ignored.
     """
-    return relative.as_posix() == MANIFEST_NAME or any(
-        part.startswith(".") for part in relative.parts
-    )
+    return any(part.startswith(".") for part in relative.parts)
 
 
-def list_files(run_dir: Path) -> list[str]:
-    """List all data files of a run folder.
+def list_files(root: Path) -> FileListing:
+    """List all data files below a tree root.
 
     Args:
-        run_dir: Folder of one run in the derived data tree.
+        root: Root folder of the tree.
 
     Returns:
-        Sorted paths relative to ``run_dir``, with ``/`` as separator.
+        Sorted relative paths, split into readable and unreadable files.
+
+    Raises:
+        FileNotFoundError: If ``root`` does not exist.
     """
-    files = []
-    for path in run_dir.rglob("*"):
-        relative = path.relative_to(run_dir)
-        if path.is_file() and not _is_ignored(relative):
-            files.append(relative.as_posix())
-    return sorted(files)
+    if not root.is_dir():
+        raise FileNotFoundError(f"Folder not found: {root}")
+    listing = FileListing()
+    for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        if is_ignored(relative) or not path.is_file():
+            continue
+        target = listing.readable if os.access(path, os.R_OK) else listing.unreadable
+        target.append(relative.as_posix())
+    listing.readable.sort()
+    listing.unreadable.sort()
+    return listing
 
 
 def file_sha256(path: Path) -> str:
@@ -127,92 +134,108 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _checksums(run_dir: Path, files: Sequence[str], workers: int) -> dict[str, str]:
+def _checksums(root: Path, files: Sequence[str], workers: int) -> dict[str, str]:
     """Compute checksums of several files in parallel and report progress.
 
     Args:
-        run_dir: Folder the relative paths refer to.
+        root: Folder the relative paths refer to.
         files: Relative paths of the files.
         workers: Number of files read at the same time.
 
     Returns:
         Mapping from relative path to SHA-256 checksum.
     """
+    total = len(files)
 
-    def digest(relative: str) -> tuple[str, str]:
+    def digest(item: tuple[int, str]) -> tuple[str, str]:
         """Hash one file and print it when done.
 
         Args:
-            relative: Path relative to ``run_dir``.
+            item: Position of the file in the list and its relative path.
 
         Returns:
             The relative path and its checksum.
         """
-        checksum = file_sha256(run_dir / relative)
-        print(f"  hashed  {relative}", flush=True)
+        number, relative = item
+        checksum = file_sha256(root / relative)
+        print(f"  [{number}/{total}] hashed {relative}", flush=True)
         return relative, checksum
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return dict(pool.map(digest, files))
+        return dict(pool.map(digest, enumerate(files, start=1)))
 
 
-def build_manifest(run_dir: Path, workers: int = 4) -> list[ManifestEntry]:
-    """Create manifest entries for every data file of a run folder.
+def build_manifest(
+    root: Path,
+    previous: Mapping[str, ManifestEntry] | None = None,
+    workers: int = 8,
+) -> tuple[list[ManifestEntry], list[str]]:
+    """Create manifest entries for every readable file below a tree root.
+
+    Files whose size and modification time are unchanged compared to ``previous`` keep their
+    old checksum and are not read again.
 
     Args:
-        run_dir: Folder of one run in the derived data tree.
+        root: Root folder of the tree.
+        previous: Entries of an older manifest, keyed by relative path.
         workers: Number of files hashed at the same time.
 
     Returns:
-        One entry per file, sorted by path.
-
-    Raises:
-        FileNotFoundError: If ``run_dir`` does not exist.
+        The entries sorted by path, and the relative paths of unreadable files.
     """
-    if not run_dir.is_dir():
-        raise FileNotFoundError(f"Run folder not found: {run_dir}")
-    files = list_files(run_dir)
-    checksums = _checksums(run_dir, files, workers)
-    return [
-        ManifestEntry(path=f, size=(run_dir / f).stat().st_size, sha256=checksums[f])
-        for f in files
+    previous = previous or {}
+    listing = list_files(root)
+    stats = {p: (root / p).stat() for p in listing.readable}
+    reused = {
+        p: previous[p].sha256
+        for p, st in stats.items()
+        if p in previous
+        and previous[p].size == st.st_size
+        and previous[p].mtime_ns == st.st_mtime_ns
+    }
+    to_hash = [p for p in listing.readable if p not in reused]
+    print(f"  {len(reused)} files unchanged, {len(to_hash)} files to hash", flush=True)
+    checksums = reused | _checksums(root, to_hash, workers)
+    entries = [
+        ManifestEntry(
+            path=p,
+            size=stats[p].st_size,
+            mtime_ns=stats[p].st_mtime_ns,
+            sha256=checksums[p],
+        )
+        for p in listing.readable
     ]
+    return entries, listing.unreadable
 
 
 def write_manifest(
-    run_dir: Path, entries: Sequence[ManifestEntry], overwrite: bool = False
-) -> Path:
-    """Write a manifest file into a run folder.
+    manifest_path: Path, root: Path, entries: Sequence[ManifestEntry], unreadable: Sequence[str]
+) -> None:
+    """Write a manifest file.
 
     Args:
-        run_dir: Folder of one run in the derived data tree.
+        manifest_path: Where to write the manifest.
+        root: Root folder the entries were built from (recorded in the header).
         entries: Entries to write, typically from :func:`build_manifest`.
-        overwrite: Replace an existing manifest instead of failing.
-
-    Returns:
-        Path of the written manifest.
-
-    Raises:
-        FileExistsError: If a manifest exists and ``overwrite`` is ``False``.
+        unreadable: Relative paths of files that could not be read (recorded as comments).
     """
-    manifest_path = run_dir / MANIFEST_NAME
-    if manifest_path.exists() and not overwrite:
-        raise FileExistsError(f"{manifest_path} exists. Use --overwrite to replace it.")
     created = datetime.now(UTC).isoformat(timespec="seconds")
-    lines = [f"# capsignature manifest, created {created} on {socket.gethostname()}", _HEADER]
-    lines += [f"{e.path}\t{e.size}\t{e.sha256}" for e in entries]
+    lines = [f"# capsignature manifest of {root}, created {created} on {socket.gethostname()}"]
+    lines += [f"# unreadable (not included): {p}" for p in unreadable]
+    lines.append(_HEADER)
+    lines += [f"{e.path}\t{e.size}\t{e.mtime_ns}\t{e.sha256}" for e in entries]
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return manifest_path
 
 
-def read_manifest(manifest_path: Path) -> list[ManifestEntry]:
+def read_manifest(manifest_path: Path) -> dict[str, ManifestEntry]:
     """Read a manifest file.
 
     Args:
-        manifest_path: Path of a ``MANIFEST.tsv`` file.
+        manifest_path: Path of a manifest written by :func:`write_manifest`.
 
     Returns:
-        The entries listed in the manifest.
+        The entries keyed by relative path.
 
     Raises:
         FileNotFoundError: If the manifest does not exist.
@@ -227,132 +250,42 @@ def read_manifest(manifest_path: Path) -> list[ManifestEntry]:
     ]
     if not lines or lines[0] != _HEADER:
         raise ValueError(f"Not a valid manifest (missing header): {manifest_path}")
-    entries = []
+    entries = {}
     for number, line in enumerate(lines[1:], start=2):
         parts = line.split("\t")
-        if len(parts) != 3:
+        if len(parts) != 4:
             raise ValueError(f"Invalid manifest line {number} in {manifest_path}: {line!r}")
-        entries.append(ManifestEntry(path=parts[0], size=int(parts[1]), sha256=parts[2]))
+        entry = ManifestEntry(
+            path=parts[0], size=int(parts[1]), mtime_ns=int(parts[2]), sha256=parts[3]
+        )
+        entries[entry.path] = entry
     return entries
 
 
-def verify_manifest(run_dir: Path, quick: bool = False, workers: int = 4) -> VerificationResult:
-    """Compare a run folder with the manifest stored inside it.
+def verify_tree(
+    root: Path, entries: Mapping[str, ManifestEntry], quick: bool = False, workers: int = 8
+) -> VerificationResult:
+    """Compare a folder tree with manifest entries.
 
     Args:
-        run_dir: Folder of one run in the derived data tree.
+        root: Root folder of the tree to check (the original or a copy).
+        entries: Manifest entries keyed by relative path.
         quick: Only compare file lists and sizes, skip the checksums.
         workers: Number of files hashed at the same time.
 
     Returns:
-        The differences between the folder and its manifest.
+        The differences between the tree and the manifest.
     """
-    entries = {e.path: e for e in read_manifest(run_dir / MANIFEST_NAME)}
-    present = set(list_files(run_dir))
+    present = set(list_files(root).readable)
     result = VerificationResult(
         missing=sorted(set(entries) - present),
         extra=sorted(present - set(entries)),
     )
     common = sorted(set(entries) & present)
-    result.size_mismatch = [p for p in common if (run_dir / p).stat().st_size != entries[p].size]
+    result.size_mismatch = [p for p in common if (root / p).stat().st_size != entries[p].size]
     result.checked = len(common)
     if not quick:
         to_hash = [p for p in common if p not in result.size_mismatch]
-        checksums = _checksums(run_dir, to_hash, workers)
+        checksums = _checksums(root, to_hash, workers)
         result.checksum_mismatch = [p for p in to_hash if checksums[p] != entries[p].sha256]
     return result
-
-
-def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    """Parse the command line.
-
-    Args:
-        argv: Arguments without the program name. ``None`` uses ``sys.argv``.
-
-    Returns:
-        The parsed arguments.
-    """
-    parser = argparse.ArgumentParser(
-        prog="capsig-manifest",
-        description="Create or verify checksum manifests of derived data.",
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in (
-        ("create", "write MANIFEST.tsv for a run (on sauron only)"),
-        ("verify", "check a run folder against its MANIFEST.tsv (read-only)"),
-    ):
-        cmd = sub.add_parser(name, help=help_text)
-        cmd.add_argument("run", help="run folder name below the derived root, e.g. run4")
-        cmd.add_argument("--profile", help="data profile to use instead of auto-detection")
-        cmd.add_argument("--workers", type=int, default=4, help="files hashed in parallel")
-    sub.choices["create"].add_argument(
-        "--overwrite", action="store_true", help="replace an existing manifest"
-    )
-    sub.choices["verify"].add_argument(
-        "--quick", action="store_true", help="compare file lists and sizes only"
-    )
-    return parser.parse_args(argv)
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the ``capsig-manifest`` command line tool.
-
-    Args:
-        argv: Arguments without the program name. ``None`` uses ``sys.argv``.
-
-    Returns:
-        Exit code: 0 on success, 1 if verification found differences, 2 on usage errors.
-    """
-    args = _parse_args(argv)
-    try:
-        return _run(args)
-    except (FileNotFoundError, FileExistsError, KeyError, ValueError) as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 2
-
-
-def _run(args: argparse.Namespace) -> int:
-    """Execute the parsed ``create`` or ``verify`` command.
-
-    Args:
-        args: Parsed command line arguments.
-
-    Returns:
-        Exit code: 0 on success, 1 if verification found differences, 2 if creating a
-        manifest is not allowed on the current profile.
-    """
-    roots = get_data_roots(profile=args.profile)
-    run_dir = roots.derived / args.run
-    print(f"Profile: {roots.profile}\nRun folder: {run_dir}", flush=True)
-
-    if args.command == "create":
-        if roots.profile != SOURCE_PROFILE:
-            print(
-                f"Refusing to create a manifest on profile {roots.profile!r}. Manifests are "
-                f"created on {SOURCE_PROFILE!r}, where the derived data is produced.",
-                file=sys.stderr,
-            )
-            return 2
-        entries = build_manifest(run_dir, workers=args.workers)
-        path = write_manifest(run_dir, entries, overwrite=args.overwrite)
-        total = sum(e.size for e in entries)
-        print(f"Wrote {path} ({len(entries)} files, {total / 1e9:.2f} GB)")
-        return 0
-
-    result = verify_manifest(run_dir, quick=args.quick, workers=args.workers)
-    for label, paths in (
-        ("missing", result.missing),
-        ("extra", result.extra),
-        ("size differs", result.size_mismatch),
-        ("content differs", result.checksum_mismatch),
-    ):
-        for path in paths:
-            print(f"  {label:15s} {path}")
-    mode = "sizes only" if args.quick else "sizes and checksums"
-    status = "OK" if result.ok else "DIFFERENT"
-    print(f"{status}: {result.checked} files compared ({mode})")
-    return 0 if result.ok else 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

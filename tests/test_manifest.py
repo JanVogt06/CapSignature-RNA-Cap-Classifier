@@ -1,133 +1,130 @@
 """Tests for checksum manifests."""
 
 import hashlib
+import os
 from pathlib import Path
 
 import pytest
 
 from capsignature.manifest import (
-    MANIFEST_NAME,
     build_manifest,
     file_sha256,
-    main,
+    list_files,
     read_manifest,
-    verify_manifest,
+    verify_tree,
     write_manifest,
 )
 
 
 @pytest.fixture
-def run_dir(data_tree: Path) -> Path:
-    """Return the fake ``run4`` folder.
+def tree(data_root: Path) -> Path:
+    """Return the fake derived tree.
 
     Args:
-        data_tree: Base directory of the fake data.
+        data_root: Base directory of the fake data.
 
     Returns:
-        The run folder inside the derived root.
+        Root of the derived tree.
     """
-    return data_tree / "derived_root" / "run4"
+    return data_root / "derived"
 
 
-def test_sha256_matches_hashlib(run_dir: Path) -> None:
+def test_sha256_matches_hashlib(tree: Path) -> None:
     """The streamed checksum equals a direct hashlib checksum.
 
     Args:
-        run_dir: Fake run folder.
+        tree: Fake derived tree.
     """
-    path = run_dir / "mapping" / "run4_sup_v6.mapped.bam"
+    path = tree / "run4" / "mapping" / "run4_sup_v6.mapped.bam"
     assert file_sha256(path) == hashlib.sha256(b"mapped").hexdigest()
 
 
-def test_round_trip_and_clean_verify(run_dir: Path) -> None:
+def test_round_trip_and_clean_verify(tree: Path, tmp_path: Path) -> None:
     """A written manifest reads back identically and verifies without differences.
 
     Args:
-        run_dir: Fake run folder.
+        tree: Fake derived tree.
+        tmp_path: Temporary directory provided by pytest.
     """
-    entries = build_manifest(run_dir)
-    write_manifest(run_dir, entries)
-    assert read_manifest(run_dir / MANIFEST_NAME) == entries
-    assert [e.path for e in entries] == [
-        "basecalls/run4_sup_v6.bam",
-        "basecalls/sequencing_summary.txt",
-        "mapping/run4_sup_v6.mapped.bam",
+    entries, unreadable = build_manifest(tree)
+    target = tmp_path / "manifests" / "derived.tsv"
+    write_manifest(target, tree, entries, unreadable)
+    read_back = read_manifest(target)
+    assert list(read_back.values()) == entries
+    assert list(read_back) == [
+        "run4/basecalls/run4_sup_v6.bam",
+        "run4/basecalls/sequencing_summary.txt",
+        "run4/mapping/run4_sup_v6.mapped.bam",
     ]
-    result = verify_manifest(run_dir)
+    result = verify_tree(tree, read_back)
     assert result.ok
     assert result.checked == 3
 
 
-def test_macos_metadata_is_ignored(run_dir: Path) -> None:
-    """Hidden and AppleDouble files do not count as extra files.
+def test_unchanged_files_are_not_rehashed(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checksums of files with unchanged size and mtime are reused.
 
     Args:
-        run_dir: Fake run folder.
+        tree: Fake derived tree.
+        monkeypatch: Pytest helper to replace the hash function.
     """
-    write_manifest(run_dir, build_manifest(run_dir))
-    (run_dir / ".DS_Store").write_bytes(b"x")
-    (run_dir / "mapping" / "._run4_sup_v6.mapped.bam").write_bytes(b"x")
-    assert verify_manifest(run_dir).ok
+    entries, _ = build_manifest(tree)
+    previous = {e.path: e for e in entries}
+    hashed = []
+    monkeypatch.setattr(
+        "capsignature.manifest.file_sha256", lambda path: hashed.append(path) or "x"
+    )
+    changed = tree / "run4" / "mapping" / "run4_sup_v6.mapped.bam"
+    changed.write_bytes(b"remapped")
+    new_entries, _ = build_manifest(tree, previous=previous)
+    assert hashed == [changed]
+    assert {e.path: e.sha256 for e in new_entries}["run4/basecalls/run4_sup_v6.bam"] == (
+        previous["run4/basecalls/run4_sup_v6.bam"].sha256
+    )
 
 
-def test_differences_are_reported(run_dir: Path) -> None:
+def test_hidden_files_are_ignored(tree: Path) -> None:
+    """Hidden and AppleDouble files are not listed.
+
+    Args:
+        tree: Fake derived tree.
+    """
+    (tree / ".DS_Store").write_bytes(b"x")
+    (tree / "run4" / "._run4_sup_v6.bam").write_bytes(b"x")
+    assert all(not Path(p).name.startswith(".") for p in list_files(tree).readable)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read every file")
+def test_unreadable_files_are_reported(tree: Path) -> None:
+    """Files without read permission are listed separately and not hashed.
+
+    Args:
+        tree: Fake derived tree.
+    """
+    secret = tree / "run4" / "secret.sh"
+    secret.write_text("x")
+    secret.chmod(0)
+    entries, unreadable = build_manifest(tree)
+    assert unreadable == ["run4/secret.sh"]
+    assert "run4/secret.sh" not in {e.path for e in entries}
+
+
+def test_differences_are_reported(tree: Path) -> None:
     """Missing, extra, resized and changed files are all detected.
 
     Args:
-        run_dir: Fake run folder.
+        tree: Fake derived tree.
     """
-    write_manifest(run_dir, build_manifest(run_dir))
-    (run_dir / "basecalls" / "sequencing_summary.txt").unlink()
-    (run_dir / "mapping" / "new.bam").write_bytes(b"new")
-    (run_dir / "basecalls" / "run4_sup_v6.bam").write_bytes(b"basecalls-longer")
-    (run_dir / "mapping" / "run4_sup_v6.mapped.bam").write_bytes(b"MAPPED")  # same size
+    entries = {e.path: e for e in build_manifest(tree)[0]}
+    (tree / "run4" / "basecalls" / "sequencing_summary.txt").unlink()
+    (tree / "run4" / "mapping" / "new.bam").write_bytes(b"new")
+    (tree / "run4" / "basecalls" / "run4_sup_v6.bam").write_bytes(b"basecalls-longer")
+    (tree / "run4" / "mapping" / "run4_sup_v6.mapped.bam").write_bytes(b"MAPPED")  # same size
 
-    result = verify_manifest(run_dir)
+    result = verify_tree(tree, entries)
     assert not result.ok
-    assert result.missing == ["basecalls/sequencing_summary.txt"]
-    assert result.extra == ["mapping/new.bam"]
-    assert result.size_mismatch == ["basecalls/run4_sup_v6.bam"]
-    assert result.checksum_mismatch == ["mapping/run4_sup_v6.mapped.bam"]
-
-    quick = verify_manifest(run_dir, quick=True)
-    assert quick.checksum_mismatch == []
-
-
-def test_existing_manifest_is_not_overwritten(run_dir: Path) -> None:
-    """Writing twice fails unless overwriting is requested.
-
-    Args:
-        run_dir: Fake run folder.
-    """
-    entries = build_manifest(run_dir)
-    write_manifest(run_dir, entries)
-    with pytest.raises(FileExistsError):
-        write_manifest(run_dir, entries)
-    write_manifest(run_dir, entries, overwrite=True)
-
-
-def test_cli_create_and_verify(use_config: dict, run_dir: Path) -> None:
-    """The command line tool creates a manifest on sauron and verifies it.
-
-    Args:
-        use_config: Active test configuration (auto-detects the ``sauron`` profile).
-        run_dir: Fake run folder.
-    """
-    assert main(["create", "run4"]) == 0
-    assert (run_dir / MANIFEST_NAME).is_file()
-    assert main(["verify", "run4"]) == 0
-    (run_dir / "mapping" / "run4_sup_v6.mapped.bam").write_bytes(b"MAPPED")
-    assert main(["verify", "run4"]) == 1
-
-
-def test_cli_refuses_create_outside_sauron(use_config: dict, config_file: Path) -> None:
-    """Manifests can only be created on the profile where the data originates.
-
-    Args:
-        use_config: Active test configuration.
-        config_file: The test configuration file, renamed here to a ``nas`` profile.
-    """
-    text = config_file.read_text()
-    text = text.replace("profiles.sauron]", "profiles.nas]").replace('"sauron"]', '"nas"]')
-    config_file.write_text(text)
-    assert main(["create", "run4"]) == 2
+    assert result.missing == ["run4/basecalls/sequencing_summary.txt"]
+    assert result.extra == ["run4/mapping/new.bam"]
+    assert result.size_mismatch == ["run4/basecalls/run4_sup_v6.bam"]
+    assert result.checksum_mismatch == ["run4/mapping/run4_sup_v6.mapped.bam"]
+    assert verify_tree(tree, entries, quick=True).checksum_mismatch == []

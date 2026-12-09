@@ -9,7 +9,7 @@ requires-python = ">=3.14"
 dependencies = []
 
 [project.scripts]
-capsig-manifest = "capsignature.manifest:main"
+capsig-data = "capsignature.datatool:main"
 
 [dependency-groups]
 dev = [
