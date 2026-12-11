@@ -248,3 +248,10 @@ What I did, what worked and what did not.
   has one version that starts with `gcacg` and one that starts with `atggt` after the
   promoter. So I could train on one body per cap and test on the other one. If the model
   still works, it learned something that does not depend on the body.
+- I checked Jannes' run 3 data on sauron (only reading). Run 3 has two constructs, m7G on
+  seq5 and PPP on seq4, so the two caps also sit on different bodies. Only the 9 random bases
+  directly after the cap are "the same" for both, in the sense that they are random.
+- In Jannes' mapping of run 3 (first 50,000 reads per construct) the basecalls also end close
+  to the body: 84 % (m7G) and 69 % (PPP) have only 1 to 4 bases before the body, and these are
+  mostly `CC` again. In reads that look complete, the first base (which must be `G` in run 3)
+  is a `G` in only 2 of 172 reads. So run 3 has the same problem as run 4.
