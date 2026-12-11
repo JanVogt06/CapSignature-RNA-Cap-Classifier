@@ -199,3 +199,37 @@ What I did, what worked and what did not.
 - The P construct has shorter poly(A) tails (median 6 nt) than the others (9 to 10 nt).
 - I left out the checksum manifest for now and will make it later together with the copy to
   my external disk.
+
+## The end of the signal
+
+- I wanted to know if the 5' end and the cap are still in the raw signal, although they are
+  missing in the basecalls. I made a second notebook for this:
+  [`notebooks/02_run4_signal_end.ipynb`](../notebooks/02_run4_signal_end.ipynb). It takes
+  10,000 random reads per cap type, loads their raw signal from the pod5 files and looks at
+  the end of the signal.
+- I added the `pod5` package and a small module `capsignature.signal` that uses the move
+  table to find where each basecalled base lies in the signal. I added tests for it.
+- First I checked that I read the data correctly. The signal runs from 3' to 5' (the poly(A)
+  tail comes right after the adapter), one base takes about 36 samples, and the move table
+  covers the signal up to the end.
+- My first idea was that there is a piece of signal after the last basecalled base that
+  contains the missing nucleotides. This is not the case: after the start of the last base
+  there are only 10 to 20 samples left, less than one base.
+- I also checked if the 5' end comes after the end of the read. Between two reads of the same
+  pore there are about 40 ms of signal, but this signal is not saved in the pod5 files. So it
+  is lost.
+- Many reads end with a long flat piece of signal and then a sharp rise in the last one or
+  two samples. The rise is the start of the jump to the empty pore, which is not recorded.
+- The basecaller reports the bases `CC` before the body in about 80 % of the typical reads,
+  although these positions are random. Even in reads that look complete, the first base
+  (which must be `A`) is a `C` in most cases. So dorado invents `C`s on the flat signal at
+  the end. The 5' completeness from my first notebook is too optimistic: almost no read
+  really reaches the 5' end in the basecalls.
+- The end of the signal looks different for every cap type. But at that moment the pore still
+  holds the first bases of the construct body, and every cap type has its own body. So I
+  can't tell yet if the differences come from the cap or from the sequence.
+- In the first test run, a table failed because my small test sample had no read with
+  exactly 10 bases before the body. I made the code skip empty groups.
+- I first wanted to add the position table with a text replacement in my notebook generator,
+  but the text I searched for did not match, so nothing was added. I noticed it because the
+  new section was missing, and fixed it.
