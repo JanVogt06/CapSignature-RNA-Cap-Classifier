@@ -233,3 +233,18 @@ What I did, what worked and what did not.
 - I first wanted to add the position table with a text replacement in my notebook generator,
   but the text I searched for did not match, so nothing was added. I noticed it because the
   new section was missing, and fixed it.
+
+## Same sequence with different caps?
+
+- I thought that the earlier runs had the same sequence with different caps, which would
+  separate the effect of the cap from the effect of the sequence. I checked the designed
+  sequences in `raw/README.txt`. This is not the case: in every run each RNA sequence carries
+  only one cap type. This is also not possible in a single run without barcodes, because the
+  cap label of a read comes from its sequence.
+- The same body sequences are used again in later runs, but always with the same cap (seq1 is
+  always NAD, seq3 always P, seq4 always PPP, seq5 always m7G). Jannes trained on run 3,
+  where PPP and m7G also have different bodies.
+- Run 2 can still help: NAD, PPP and m7G each have two different bodies there, and each cap
+  has one version that starts with `gcacg` and one that starts with `atggt` after the
+  promoter. So I could train on one body per cap and test on the other one. If the model
+  still works, it learned something that does not depend on the body.
