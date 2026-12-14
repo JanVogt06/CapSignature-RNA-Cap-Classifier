@@ -248,6 +248,10 @@ What I did, what worked and what did not.
   has one version that starts with `gcacg` and one that starts with `atggt` after the
   promoter. So I could train on one body per cap and test on the other one. If the model
   still works, it learned something that does not depend on the body.
+- Run 1 has the same design: NAD, PPP and m7G each come twice (`_gc` versions start with
+  `gcacg`, `_at` versions with `atggt`, with different bodies), FAD and P only once. So run 1
+  and run 2 both allow this test, but only for NAD, PPP and m7G. Runs 3 and 4 have only one
+  body per cap, so they cannot be used for it.
 - I checked Jannes' run 3 data on sauron (only reading). Run 3 has two constructs, m7G on
   seq5 and PPP on seq4, so the two caps also sit on different bodies. Only the 9 random bases
   directly after the cap are "the same" for both, in the sense that they are random.
