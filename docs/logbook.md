@@ -290,3 +290,18 @@ What I did, what worked and what did not.
   but it is a `C` in 78 % of them.
 - One number changed a lot: the median gap between two reads is 252 ms and not 40 ms. The old
   value came from a single pod5 file, which was not representative for the whole run.
+
+## Checksum manifests and preparing the copy to the NAS
+
+- I created the checksum manifests on sauron with `capsig-data manifest`: 3,099 raw files and
+  4 derived files. The raw data took about 12 minutes. The slow part was the merged pod5 file of
+  run 3 (169 GB), because one file can only be hashed in one piece.
+- The four small raw files that my user could not read before are readable now, so the manifest
+  covers all raw files.
+- My NAS already has an older copy of the raw data. If its time stamps differ from the originals,
+  rsync would copy everything again. So I first run rsync with `--size-only`, which copies only
+  missing files or files with another size and corrects the time stamps. After that,
+  `capsig-data pull` compares the checksums. I tested the rsync command on a small copy of the
+  reference folder.
+- The run 4 results on the NAS are still from the first processing and will be replaced by the
+  new ones.

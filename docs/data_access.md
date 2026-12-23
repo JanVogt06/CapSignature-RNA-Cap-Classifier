@@ -75,6 +75,15 @@ layout, the same as the NAS folder `Bachelorarbeit/Projekt/data/`:
 └── manifests/               raw.tsv, derived.tsv
 ```
 
+**If an older copy of the raw data already exists** (e.g. on the NAS), its files can have other
+time stamps than the originals, and `pull` would then transfer them again. Run this first: it
+copies only files that are missing or have another size, corrects the time stamps and deletes
+nothing. `pull` then only checks the raw data by checksum:
+
+```bash
+rsync -a --size-only --partial --exclude='.*' --info=stats1,progress2 sauron:/data/fass5/reads/ont/rna_cap_rp4_hoefer_js/ <target>/rna_cap_rp4_hoefer_js/
+```
+
 - `--dry-run` shows what would be copied, `--quick` compares only file lists and sizes.
 - If the data on the server changed after the last `manifest`, the check reports
   differences. Then update the manifests on sauron and pull again.
