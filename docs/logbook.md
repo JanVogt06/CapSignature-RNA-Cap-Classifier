@@ -349,3 +349,22 @@ What I did, what worked and what did not.
 - The tests already ran on GitHub, but only as a hidden step of the workflow called "Lint". Now
   the workflow is called "CI" and has two separate jobs, one for ruff and one for the tests. So I
   can see directly which of the two fails, and the tests run even if ruff finds a problem.
+
+## Results of runs 1 to 3
+
+- The full run of notebook 03 worked without errors and took about 2 hours and 40 minutes.
+  Basecalling run 3 alone took 110 minutes.
+- Run 2 was slow for its size (17 minutes for 7 GB), and the GPU was not busy all the time. The four
+  poly(A) threads of dorado were at their limit. The reason is probably the long poly(A) tails of
+  the run 1 RNAs. I left it as it is, because it only costs time.
+- Run 2 is what I hoped for: 680,790 reads with a reliable cap label, with four bodies each for
+  NAD, PPP and m7G and two for P. The smallest body has 3,854 reads.
+- Run 3 has 17.9 million reliable reads, but only m7G and PPP with one body each.
+- Run 1a has 114,035 reliable reads. Three quarters of its reads could not be mapped, most of them
+  are short and have a very low quality.
+- Run 1b did not work as a data source: only 149 of 67,622 reads were mapped. I will not use it.
+- FAD is really missing. I found five FAD reads in all runs together.
+- In all runs the reads stop about 8 nucleotides before the 5' end (median), no matter which body
+  the RNA has and where the body starts. So this seems to depend on the distance to the end of
+  the RNA and not on the sequence.
+- I updated the checksum manifest of my own data. It now has 20 files (27.2 GB).
