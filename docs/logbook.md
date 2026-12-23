@@ -371,3 +371,24 @@ What I did, what worked and what did not.
 - The overview table in the observations of notebook 03 was typed by hand at first. Now a Python
   cell calculates it from the results, so I can see where the numbers come from. I only ran the
   evaluation part again, and the numbers are the same.
+
+## Cap or body? The height of the signal end
+
+- In notebook 04 I tested if the height of the signal end depends on the cap or on the body. I used
+  all 24.8 million reads with a reliable cap label from runs 1a, 2, 3 and 4.
+- The idea: run 2 has two bodies per cap type for each start region. If the cap decides, these two
+  bodies must have a similar signal end.
+- The result is not what I hoped for. With the start region `GCACG` it looks like a cap signal, but
+  with `ATGGT` it is the opposite: the two NAD bodies are 33 pA apart and the two PPP bodies 24 pA.
+  So the height alone does not tell me the cap.
+- The same body with the same cap (`seq5`, m7G) has the lowest signal end of its group in run 2 and the
+  highest one in run 4. The bases next to the cap are different in these runs, so they have a big
+  influence.
+- Runs 3 and 4 give almost the same values for the same constructs (less than 1 pA apart). Run 1a
+  is 11 to 15 pA higher than run 2 for the same RNAs, so I have to correct such shifts before I
+  mix runs.
+- I first only had the figures and a table with mean differences. That was not enough to
+  decide, because there are only a few bodies. So I added a test that assigns the caps in every
+  possible way and ran the notebook again.
+- For a model this means: a good accuracy on run 4 alone proves nothing. I have to test on bodies
+  the model has never seen.
