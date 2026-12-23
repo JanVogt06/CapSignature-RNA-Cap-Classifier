@@ -161,6 +161,7 @@ def rsync(
     if shutil.which("rsync") is None:
         raise FileNotFoundError("rsync is not installed.")
     options = ["-a", "--delete", "--human-readable", "--info=stats1,progress2"]
+    options.append("--no-inc-recursive")  # list all files first, so the percentage is correct
     options += [f"--exclude={pattern}" for pattern in excludes]
     if checksum:
         options.append("--checksum")

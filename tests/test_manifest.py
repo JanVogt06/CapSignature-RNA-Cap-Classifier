@@ -72,7 +72,7 @@ def test_unchanged_files_are_not_rehashed(tree: Path, monkeypatch: pytest.Monkey
     previous = {e.path: e for e in entries}
     hashed = []
     monkeypatch.setattr(
-        "capsignature.manifest.file_sha256", lambda path: hashed.append(path) or "x"
+        "capsignature.manifest.file_sha256", lambda path, _: hashed.append(path) or "x"
     )
     changed = tree / "run4" / "mapping" / "run4_sup_v6.mapped.bam"
     changed.write_bytes(b"remapped")

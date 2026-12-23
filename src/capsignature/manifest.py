@@ -8,11 +8,13 @@ byte for byte. Manifests are plain tab-separated text files.
 import hashlib
 import os
 import socket
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+
+from capsignature.progress import ProgressBar
 
 _CHUNK_SIZE = 8 * 1024 * 1024
 _HEADER = "path\tsize\tmtime_ns\tsha256"
@@ -135,11 +137,12 @@ def list_files(root: Path, exclude: Sequence[str] = ()) -> FileListing:
     return listing
 
 
-def file_sha256(path: Path) -> str:
+def file_sha256(path: Path, on_read: Callable[[int], None] | None = None) -> str:
     """Compute the SHA-256 checksum of a file.
 
     Args:
         path: File to read.
+        on_read: Called with the number of bytes after every block, to show the progress.
 
     Returns:
         The hex-encoded checksum.
@@ -148,11 +151,13 @@ def file_sha256(path: Path) -> str:
     with path.open("rb") as handle:
         while chunk := handle.read(_CHUNK_SIZE):
             digest.update(chunk)
+            if on_read is not None:
+                on_read(len(chunk))
     return digest.hexdigest()
 
 
 def _checksums(root: Path, files: Sequence[str], workers: int) -> dict[str, str]:
-    """Compute checksums of several files in parallel and report progress.
+    """Compute checksums of several files in parallel and show the overall progress.
 
     Args:
         root: Folder the relative paths refer to.
@@ -162,24 +167,23 @@ def _checksums(root: Path, files: Sequence[str], workers: int) -> dict[str, str]
     Returns:
         Mapping from relative path to SHA-256 checksum.
     """
-    total = len(files)
+    progress = ProgressBar(sum((root / p).stat().st_size for p in files), len(files))
 
-    def digest(item: tuple[int, str]) -> tuple[str, str]:
-        """Hash one file and print it when done.
+    def digest(relative: str) -> tuple[str, str]:
+        """Hash one file and update the progress bar.
 
         Args:
-            item: Position of the file in the list and its relative path.
+            relative: Relative path of the file.
 
         Returns:
             The relative path and its checksum.
         """
-        number, relative = item
-        checksum = file_sha256(root / relative)
-        print(f"  [{number}/{total}] hashed {relative}", flush=True)
+        checksum = file_sha256(root / relative, progress.advance)
+        progress.finish_file()
         return relative, checksum
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return dict(pool.map(digest, enumerate(files, start=1)))
+        return dict(pool.map(digest, files))
 
 
 def build_manifest(

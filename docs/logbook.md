@@ -335,3 +335,11 @@ What I did, what worked and what did not.
   table, so I can't use them for the signal. I leave them where they are, because I must not change
   the raw data folder. `capsig-data` now has an exclude list, so they are not copied to my NAS
   any more.
+
+## Progress bar for the copy tool
+
+- While checking the copy on my NAS, `capsig-data` printed one line per file. Eight files are
+  checked at the same time and small files finish first, so the numbers were not in order. The
+  check itself was correct, but it was hard to see how far it was.
+- Now there is one progress bar for all files together, with the amount of data, speed and
+  remaining time. The copy step lists all files first, so its percentage is correct too.
