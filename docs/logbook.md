@@ -259,3 +259,34 @@ What I did, what worked and what did not.
   to the body: 84 % (m7G) and 69 % (PPP) have only 1 to 4 bases before the body, and these are
   mostly `CC` again. In reads that look complete, the first base (which must be `G` in run 3)
   is a `G` in only 2 of 172 reads. So run 3 has the same problem as run 4.
+
+## Simpler notebooks
+
+- The first notebook had become too complicated. Around every command there was Python code for
+  log files, temporary file names and skipping finished steps. I removed all of this. dorado,
+  minimap2 and samtools now run as plain shell commands and their output is directly in the
+  notebook. The separate log folder is gone. I only kept the QC part, in a shorter form.
+- The new version always overwrites its output files. A step is no longer skipped if its output
+  already exists.
+- For the second notebook I had only used 10,000 random reads per cap type. The server has more
+  than enough CPU cores and memory, so there is no reason for a sample. It now uses all reads
+  with a reliable cap label, and the gaps between the reads are measured in all 67 pod5 files
+  instead of one.
+- To make this fast, the pod5 files and the constructs are read in parallel. I put the loading
+  code into the package (`capsignature.reads`) and added tests for it.
+- I tested both notebooks on copies with a small part of the reads, so my real data was not
+  touched: the first one with 20,000 reads, the second one with 1 % of the mapped reads. At
+  first I started the test of the second notebook with all reads. That took more than ten
+  minutes and was not needed, so I stopped it.
+- When a notebook runs without a browser, the tool output is saved in small pieces that break
+  in the middle of a line. `jupyter nbconvert --coalesce-streams` joins them again, but only in
+  a separate step after the run.
+- The full run of both notebooks took about one hour, 45 minutes of it for the basecalling. I
+  deleted the basecalling model before, so the download is part of the notebook as well. The
+  read counts and the mapping are the same as before.
+- The second notebook now uses 6,076,272 reads instead of 40,000. The conclusions stay the same:
+  only 10 to 19 samples follow the start of the last base, and the last bases are mostly invented
+  `C`s. I now have 5,507 reads that look complete instead of 39. Their first base must be an `A`,
+  but it is a `C` in 78 % of them.
+- One number changed a lot: the median gap between two reads is 252 ms and not 40 ms. The old
+  value came from a single pod5 file, which was not representative for the whole run.
