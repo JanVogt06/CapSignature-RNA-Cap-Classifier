@@ -126,3 +126,27 @@ def test_remote_source_uses_host(paths: DataPaths) -> None:
     with_host = DataPaths(paths.raw, paths.derived, paths.manifests, host="sauron")
     assert remote(with_host, Path("/data/x")) == "sauron:/data/x/"
     assert remote(paths, Path("/data/x")) == "/data/x/"
+
+
+def test_excluded_raw_folders_are_not_copied(
+    paths: DataPaths, config_file: Path, copy: Path
+) -> None:
+    """Excluded folders are neither copied nor deleted from an older copy, nor reported.
+
+    Args:
+        paths: Active test configuration.
+        config_file: Configuration file, extended with an exclude list.
+        copy: Target folder of the copy.
+    """
+    config_file.write_text(config_file.read_text() + '\n[copy]\nraw_exclude = ["basecalls"]\n')
+    for name in ("basecalls", "basecalls_info"):
+        (paths.raw / name).mkdir()
+        (paths.raw / name / "file.txt").write_text(name)
+    old_copy = copy / "rna_cap_raw" / "basecalls" / "older.txt"
+    old_copy.parent.mkdir(parents=True)
+    old_copy.write_text("from an older copy")
+    assert main(["manifest", "raw"]) == 0
+    assert main(["pull", "raw", "--to", str(copy)]) == 0
+    assert (copy / "rna_cap_raw" / "basecalls_info" / "file.txt").is_file()
+    assert [p.name for p in old_copy.parent.iterdir()] == ["older.txt"]
+    assert "basecalls/file.txt" not in (paths.manifests / "raw.tsv").read_text()

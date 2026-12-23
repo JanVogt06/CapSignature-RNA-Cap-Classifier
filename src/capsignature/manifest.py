@@ -93,11 +93,25 @@ def is_ignored(relative: Path) -> bool:
     return any(part.startswith(".") for part in relative.parts)
 
 
-def list_files(root: Path) -> FileListing:
+def is_excluded(relative: str, exclude: Sequence[str]) -> bool:
+    """Decide whether a path belongs to an excluded folder or file.
+
+    Args:
+        relative: Path relative to the tree root, with ``/`` as separator.
+        exclude: Excluded folders or files relative to the tree root.
+
+    Returns:
+        ``True`` if the path is one of the excluded paths or lies below one of them.
+    """
+    return any(relative == path or relative.startswith(f"{path}/") for path in exclude)
+
+
+def list_files(root: Path, exclude: Sequence[str] = ()) -> FileListing:
     """List all data files below a tree root.
 
     Args:
         root: Root folder of the tree.
+        exclude: Folders or files relative to ``root`` to leave out.
 
     Returns:
         Sorted relative paths, split into readable and unreadable files.
@@ -110,7 +124,9 @@ def list_files(root: Path) -> FileListing:
     listing = FileListing()
     for path in root.rglob("*"):
         relative = path.relative_to(root)
-        if is_ignored(relative) or not path.is_file():
+        if is_ignored(relative) or is_excluded(relative.as_posix(), exclude):
+            continue
+        if not path.is_file():
             continue
         target = listing.readable if os.access(path, os.R_OK) else listing.unreadable
         target.append(relative.as_posix())
@@ -170,6 +186,7 @@ def build_manifest(
     root: Path,
     previous: Mapping[str, ManifestEntry] | None = None,
     workers: int = 8,
+    exclude: Sequence[str] = (),
 ) -> tuple[list[ManifestEntry], list[str]]:
     """Create manifest entries for every readable file below a tree root.
 
@@ -180,12 +197,13 @@ def build_manifest(
         root: Root folder of the tree.
         previous: Entries of an older manifest, keyed by relative path.
         workers: Number of files hashed at the same time.
+        exclude: Folders or files relative to ``root`` to leave out.
 
     Returns:
         The entries sorted by path, and the relative paths of unreadable files.
     """
     previous = previous or {}
-    listing = list_files(root)
+    listing = list_files(root, exclude)
     stats = {p: (root / p).stat() for p in listing.readable}
     reused = {
         p: previous[p].sha256
@@ -285,7 +303,11 @@ def read_unreadable(manifest_path: Path) -> list[str]:
 
 
 def verify_tree(
-    root: Path, entries: Mapping[str, ManifestEntry], quick: bool = False, workers: int = 8
+    root: Path,
+    entries: Mapping[str, ManifestEntry],
+    quick: bool = False,
+    workers: int = 8,
+    exclude: Sequence[str] = (),
 ) -> VerificationResult:
     """Compare a folder tree with manifest entries.
 
@@ -294,11 +316,14 @@ def verify_tree(
         entries: Manifest entries keyed by relative path.
         quick: Only compare file lists and sizes, skip the checksums.
         workers: Number of files hashed at the same time.
+        exclude: Folders or files relative to ``root`` that are not compared, neither in the
+            tree nor in the manifest.
 
     Returns:
         The differences between the tree and the manifest.
     """
-    present = set(list_files(root).readable)
+    present = set(list_files(root, exclude).readable)
+    entries = {p: entry for p, entry in entries.items() if not is_excluded(p, exclude)}
     result = VerificationResult(
         missing=sorted(set(entries) - present),
         extra=sorted(present - set(entries)),

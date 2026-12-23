@@ -31,12 +31,15 @@ class DataPaths:
         manifests: Checksum manifests of ``raw`` and ``derived``.
         host: SSH host on which the folders above exist, used to copy them from another
             machine. Empty if the folders are local.
+        raw_exclude: Folders or files relative to ``raw`` that are left out of manifests and
+            copies.
     """
 
     raw: Path
     derived: Path
     manifests: Path
     host: str
+    raw_exclude: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,7 @@ def get_paths(config: dict | None = None) -> DataPaths:
         derived=Path(paths["derived"]).expanduser(),
         manifests=Path(paths["manifests"]).expanduser(),
         host=config.get("remote", {}).get("host", ""),
+        raw_exclude=tuple(config.get("copy", {}).get("raw_exclude", ())),
     )
 
 

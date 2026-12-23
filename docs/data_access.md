@@ -81,9 +81,13 @@ copies only files that are missing or have another size, corrects the time stamp
 nothing. `pull` then only checks the raw data by checksum:
 
 ```bash
-rsync -a --size-only --partial --exclude='.*' --info=stats1,progress2 sauron:/data/fass5/reads/ont/rna_cap_rp4_hoefer_js/ <target>/rna_cap_rp4_hoefer_js/
+rsync -a --size-only --partial --exclude='.*' --exclude=/basecalls --exclude=/mapping --info=stats1,progress2 sauron:/data/fass5/reads/ont/rna_cap_rp4_hoefer_js/ <target>/rna_cap_rp4_hoefer_js/
 ```
 
+- The folders listed in `raw_exclude` (`[copy]` in the config) are neither copied nor part of the
+  manifest: `basecalls` and `mapping` of the raw folder hold older results made by others. They
+  stay untouched on sauron. If they already exist in a copy, `pull` leaves them there and ignores
+  them.
 - `--dry-run` shows what would be copied, `--quick` compares only file lists and sizes.
 - If the data on the server changed after the last `manifest`, the check reports
   differences. Then update the manifests on sauron and pull again.

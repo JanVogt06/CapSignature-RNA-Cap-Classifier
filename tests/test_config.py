@@ -16,6 +16,16 @@ def test_repository_config_points_to_sauron() -> None:
     assert set(config["runs"]["run4"]) == {"pod5_dir", "basecalls", "summary", "mapped"}
 
 
+def test_all_runs_use_the_same_layout() -> None:
+    """Every configured run stores its files in ``<run>/basecalls`` and ``<run>/mapping``."""
+    config = load_config(DEFAULT_CONFIG_PATH)
+    assert set(config["runs"]) == {"run1a", "run1b", "run2", "run3", "run4"}
+    for name, run in config["runs"].items():
+        assert run["basecalls"] == f"{name}/basecalls/{name}_sup_v6.bam"
+        assert run["summary"] == f"{name}/basecalls/sequencing_summary.txt"
+        assert run["mapped"] == f"{name}/mapping/{name}_sup_v6.mapped.bam"
+
+
 def test_run_paths_are_resolved(paths: DataPaths, data_root: Path) -> None:
     """Relative run paths are joined with the right folders.
 

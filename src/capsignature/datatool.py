@@ -60,6 +60,19 @@ def source_root(paths: DataPaths, tree: str) -> Path:
     return paths.raw if tree == "raw" else paths.derived
 
 
+def excluded(paths: DataPaths, tree: str) -> tuple[str, ...]:
+    """Return the parts of a data tree that are left out of manifests and copies.
+
+    Args:
+        paths: Configured data folders.
+        tree: ``"raw"`` or ``"derived"``.
+
+    Returns:
+        Folders or files relative to the tree root.
+    """
+    return paths.raw_exclude if tree == "raw" else ()
+
+
 def copy_root(paths: DataPaths, tree: str, copy: Path) -> Path:
     """Return the folder of a data tree inside a copy.
 
@@ -113,7 +126,9 @@ def update_manifest(paths: DataPaths, tree: str, rehash: bool, workers: int) -> 
     target = manifest_file(paths.manifests, tree)
     previous = {} if rehash or not target.exists() else read_manifest(target)
     print(f"Manifest of {tree}: {root}", flush=True)
-    entries, unreadable = build_manifest(root, previous=previous, workers=workers)
+    entries, unreadable = build_manifest(
+        root, previous=previous, workers=workers, exclude=excluded(paths, tree)
+    )
     write_manifest(target, root, entries, unreadable)
     total = sum(e.size for e in entries)
     print(f"  wrote {target} ({len(entries)} files, {total / 1e9:.1f} GB)")
@@ -176,7 +191,7 @@ def pull(paths: DataPaths, trees: Sequence[str], copy: Path, dry_run: bool) -> N
             unreadable = []
         else:
             unreadable = read_unreadable(manifest_file(manifest_dir, tree))
-        excludes = [".*", *(f"/{path}" for path in unreadable)]
+        excludes = [".*", *(f"/{path}" for path in (*excluded(paths, tree), *unreadable))]
         source = remote(paths, source_root(paths, tree))
         rsync(source, copy_root(paths, tree, copy), excludes, dry_run)
 
@@ -226,7 +241,9 @@ def verify(
             root = copy_root(paths, tree, copy)
             manifest = manifest_file(copy / MANIFEST_DIR, tree)
         print(f"Verifying {root} against {manifest}", flush=True)
-        result = verify_tree(root, read_manifest(manifest), quick=quick, workers=workers)
+        result = verify_tree(
+            root, read_manifest(manifest), quick, workers, exclude=excluded(paths, tree)
+        )
         report(tree, result, quick)
         all_ok &= result.ok
     return all_ok

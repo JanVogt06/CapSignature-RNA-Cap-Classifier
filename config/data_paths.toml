@@ -9,12 +9,43 @@ raw = "/data/fass5/reads/ont/rna_cap_rp4_hoefer_js"
 derived = "/data/fass5/students/ba_jan_vogt/data"
 manifests = "/data/fass5/students/ba_jan_vogt/manifests"
 
+# Folders inside `raw` that are neither copied nor listed in the manifest: basecalls and
+# mappings made by others before this project. They stay untouched on sauron.
+[copy]
+raw_exclude = ["basecalls", "mapping"]
+
 # SSH host the paths above live on. `capsig-data pull` uses it to copy the data from
 # another machine (e.g. the Mac) to a backup disk.
 [remote]
 host = "sauron"
 
 # Files of each run. `pod5_dir` is relative to `raw`, all other paths to `derived`.
+# run1a and run1b are two sequencing runs on the same flow cell.
+[runs.run1a]
+pod5_dir = "raw/CAP_20240829_Hoefer1_R1_FAZ61669_WG5/CAP_20240829_Hoefer1_R1_FAZ61669_WG5/20240829_1904_MN30595_FAZ61669_b261be88/pod5"
+basecalls = "run1a/basecalls/run1a_sup_v6.bam"
+summary = "run1a/basecalls/sequencing_summary.txt"
+mapped = "run1a/mapping/run1a_sup_v6.mapped.bam"
+
+[runs.run1b]
+pod5_dir = "raw/CAP_20240829_Hoefer1_R2_FAZ61669_WG5/CAP_20240829_Hoefer1_R2_FAZ61669_WG5/20240831_1356_MN30595_FAZ61669_f3f1da27/pod5"
+basecalls = "run1b/basecalls/run1b_sup_v6.bam"
+summary = "run1b/basecalls/sequencing_summary.txt"
+mapped = "run1b/mapping/run1b_sup_v6.mapped.bam"
+
+# All reads of run 2 are in `pod5_skip` (MinKNOW did not basecall them live).
+[runs.run2]
+pod5_dir = "raw/CAP_20250414_Hoefer2_R1_FBB00137_WG/20250414_1700_MD-100443_FBB00137_b0c6e498/pod5_skip"
+basecalls = "run2/basecalls/run2_sup_v6.bam"
+summary = "run2/basecalls/sequencing_summary.txt"
+mapped = "run2/mapping/run2_sup_v6.mapped.bam"
+
+[runs.run3]
+pod5_dir = "raw/CAP_20250818_Hoefer3_R1_FBA99670_WG/CAP_20250818_Hoefer3_R1_FBA99670/20250818_1437_MD-100443_FBA99670_756d5d05/pod5"
+basecalls = "run3/basecalls/run3_sup_v6.bam"
+summary = "run3/basecalls/sequencing_summary.txt"
+mapped = "run3/mapping/run3_sup_v6.mapped.bam"
+
 [runs.run4]
 pod5_dir = "raw/CAP_20260605_Hoefer4_R1_FBB12096_WG/CAP_20260605_Hoefer4_R1_FBB12096_WG/20260605_1434_MD-100443_FBB12096_6ac3de55/pod5"
 basecalls = "run4/basecalls/run4_sup_v6.bam"
