@@ -305,3 +305,17 @@ What I did, what worked and what did not.
   reference folder.
 - The run 4 results on the NAS are still from the first processing and will be replaced by the
   new ones.
+
+## Looking for a control: run 2 has more bodies than I thought
+
+- In run 4 every cap has its own body, so I can't tell a cap effect from a sequence effect. I
+  looked at the old mappings of run 1 and run 2 to see if they can help.
+- Run 2 also contains the RNAs of run 1. About 97,000 reads of run 2 were mapped to run 1
+  constructs. These are real run 2 reads: no read id is shared with run 1, and about 98 % of them
+  are in the pod5 file of run 2.
+- So inside this single run there are four different bodies each for NAD, PPP and m7G, and two for
+  P. I can train on some bodies and test on others, now for all four caps of run 4.
+- FAD is practically missing. Run 1 has 0 FAD reads and run 2 only 4, although FAD was planned in
+  both. I can't train FAD with the data I have.
+- One problem stays: in run 1 and 2 only the NAD RNAs start with `A`, the others start with `G`.
+  A model could use this to recognise NAD.
