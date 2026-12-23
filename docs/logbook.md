@@ -343,3 +343,9 @@ What I did, what worked and what did not.
   check itself was correct, but it was hard to see how far it was.
 - Now there is one progress bar for all files together, with the amount of data, speed and
   remaining time. The copy step lists all files first, so its percentage is correct too.
+
+## Tests in the GitHub workflow
+
+- The tests already ran on GitHub, but only as a hidden step of the workflow called "Lint". Now
+  the workflow is called "CI" and has two separate jobs, one for ruff and one for the tests. So I
+  can see directly which of the two fails, and the tests run even if ruff finds a problem.

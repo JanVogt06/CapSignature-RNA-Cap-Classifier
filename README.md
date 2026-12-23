@@ -34,6 +34,7 @@ verified copies (e.g. on a backup disk). See [`docs/data_access.md`](docs/data_a
 ## Development
 
 - Lint: `uv run ruff check .` – also runs as a pre-commit hook and in CI.
+- Tests: `uv run pytest` – also run in CI.
 - Every module, class and function needs a Google-style docstring.
 - Commit messages follow `Area: What was done`.
 
