@@ -368,3 +368,6 @@ What I did, what worked and what did not.
   the RNA has and where the body starts. So this seems to depend on the distance to the end of
   the RNA and not on the sequence.
 - I updated the checksum manifest of my own data. It now has 20 files (27.2 GB).
+- The overview table in the observations of notebook 03 was typed by hand at first. Now a Python
+  cell calculates it from the results, so I can see where the numbers come from. I only ran the
+  evaluation part again, and the numbers are the same.
