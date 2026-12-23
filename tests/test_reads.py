@@ -10,7 +10,7 @@ import pod5
 import pysam
 import pytest
 
-from capsignature.reads import collect_reads, load_signal_ends, read_timing
+from capsignature.reads import collect_read_stats, collect_reads, load_signal_ends, read_timing
 
 CONTIG = "seq"
 READ_IDS = [str(uuid.UUID(int=number)) for number in range(1, 4)]
@@ -40,7 +40,7 @@ def bam_path(tmp_path: Path) -> Path:
             read.query_sequence = "ACGTACGT"
             read.cigartuples = [(0, 8)]
             read.set_tags([("fn", "a.pod5"), ("ts", 100), ("ns", 145), ("sm", 81.0),
-                           ("sd", 17.0), ("sv", "pa")])
+                           ("sd", 17.0), ("sv", "pa"), ("qs", 12.0), ("pt", 9)])
             read.set_tag("mv", array.array("b", [6, 1, 0, 1]))
             if split:
                 read.set_tag("pi", "parent")
@@ -88,6 +88,15 @@ def test_collect_reads_keeps_only_reliable_reads(bam_path: Path):
     assert read["bases_before"] == 2
     assert (read["ts"], read["ns"], read["polya_start"]) == (100, 145, -1)
     np.testing.assert_array_equal(read["mv"], [6, 1, 0, 1])
+
+
+def test_collect_read_stats_covers_all_primary_reads(bam_path: Path):
+    """Every primary record is listed; the reverse read has no 5' completeness."""
+    stats = collect_read_stats(bam_path, CONTIG, body_start=10)
+    assert len(stats) == 5  # all but the supplementary record
+    assert stats["polya"].tolist() == [9] * 5
+    assert stats["missing"].isna().sum() == 2  # reverse, and ends before the body
+    assert set(stats["missing"].dropna()) == {8}
 
 
 def test_load_signal_ends_follows_requested_order(pod5_path: Path):

@@ -319,3 +319,19 @@ What I did, what worked and what did not.
   both. I can't train FAD with the data I have.
 - One problem stays: in run 1 and 2 only the NAD RNAs start with `A`, the others start with `G`.
   A model could use this to recognise NAD.
+
+## Preparing runs 1 to 3
+
+- I want to process the other runs exactly like run 4, so I can compare all of them. Run 2 is the
+  most important one, because it has several bodies per cap type.
+- I made the references `run1.fa`, `run2.fa` and `run3.fa` from the sequence list in the raw data
+  folder and checked them against the old reference files.
+- The merged pod5 files contain exactly the same reads as the single pod5 files, so I only use the
+  single files. In run 2 all reads are in the folder `pod5_skip`.
+- I keep the two sequencing runs of run 1 apart as `run1a` and `run1b`.
+- I wrote the notebook `03_runs123_processing.ipynb` with basecalling, mapping and a short quality
+  overview. I tested it with up to 4,000 reads per run. The full run is still to do.
+- There are older basecalls and mappings of these runs in the raw data folder. They have no move
+  table, so I can't use them for the signal. I leave them where they are, because I must not change
+  the raw data folder. `capsig-data` now has an exclude list, so they are not copied to my NAS
+  any more.

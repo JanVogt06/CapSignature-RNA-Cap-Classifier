@@ -58,6 +58,36 @@ def collect_reads(
     ])
 
 
+def collect_read_stats(bam_path: Path, contig: str, body_start: int) -> pd.DataFrame:
+    """Collect quality measures of all primary records of one reference sequence.
+
+    Args:
+        bam_path: Indexed BAM with the dorado tags.
+        contig: Name of the reference sequence, or ``"*"`` for the unmapped reads.
+        body_start: 0-based reference position of the first base of the construct body.
+
+    Returns:
+        One row per primary record with the mapping quality, the read length, the mean
+        q-score, the poly(A) length (NaN if not found) and the number of nucleotides missing
+        at the 5' end (0 = complete, NaN for unmapped or reverse-strand reads).
+    """
+    rows = []
+    with pysam.AlignmentFile(str(bam_path), threads=8) as bam:
+        for read in bam.fetch(contig):
+            if read.is_secondary or read.is_supplementary:
+                continue
+            before = None
+            if not (read.is_unmapped or read.is_reverse):
+                before = query_bases_before(read.cigartuples, read.reference_start, body_start)
+            polya = read.get_tag("pt") if read.has_tag("pt") else -1
+            rows.append((
+                read.mapping_quality, read.query_length, read.get_tag("qs"),
+                polya if polya > 0 else np.nan,
+                np.nan if before is None else body_start - before,
+            ))
+    return pd.DataFrame(rows, columns=["mapq", "length", "qscore", "polya", "missing"])
+
+
 def load_signal_ends(
     pod5_path: Path, read_ids: Sequence[str], window: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
