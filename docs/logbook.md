@@ -392,3 +392,16 @@ What I did, what worked and what did not.
   possible way and ran the notebook again.
 - For a model this means: a good accuracy on run 4 alone proves nothing. I have to test on bodies
   the model has never seen.
+
+## Cap or body? The duration of the signal end
+
+- In notebook 05 I repeated the test of notebook 04 with the duration instead of the height. I
+  measured the time from a fixed base in the body to the end of the read, for 23.7 million reads.
+- The duration does not tell me the cap either. Two bodies with the same cap differ as much as
+  two random bodies.
+- I first measured only from the 11th base of the body. Because this choice is arbitrary, I added
+  other starting bases. Only one of eight tests looked like a cap effect, and the other start
+  region did not confirm it.
+- The same RNAs are about a quarter to a third faster in run 1a than in run 2. So the run has a
+  big influence, and I can't mix the runs without a correction.
+- The code to compare bodies is now in `capsignature.bodies`, so the notebook stays short.
