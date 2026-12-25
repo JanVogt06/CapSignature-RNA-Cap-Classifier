@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
-from capsignature.bodies import list_rnas, same_cap_test
+from capsignature.bodies import kind_of_rna, list_rnas, same_cap_test
 
 
 def test_list_rnas_reads_names_and_start_regions(tmp_path: Path):
@@ -33,3 +34,12 @@ def test_same_cap_test_different_pairs():
     real, _, share = same_cap_test([1.0, 5.0, 1.0, 5.0], ["a", "a", "b", "b"])
     assert real == 4
     assert share == 1
+
+
+def test_kind_of_rna_separates_known_bodies_from_unknown_ones():
+    """The same body in another run is not counted as unknown."""
+    bodies = pd.Series(["seq1", "seq1", "seq6"], index=[3, 4, 5])
+    trained = pd.Series([True, False, False], index=[3, 4, 5])
+    kinds = kind_of_rna(bodies, trained)
+    assert kinds.tolist() == ["known", "known body, other run", "unknown"]
+    assert kinds.index.tolist() == [3, 4, 5]

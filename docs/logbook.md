@@ -430,3 +430,18 @@ What I did, what worked and what did not.
 - I tested the notebook on run 2 only, with 1500 reads per RNA and two epochs. It ran through in
   half a minute. Even there the pattern was visible: about 75 to 80 percent on known bodies and
   around chance on unknown ones. The real run has to show whether that stays true.
+- Before the real run I had the code reviewed again, and it found five mistakes:
+  - The reads of an epoch were drawn with single-precision random numbers. With 20 million
+    reads that has too few steps, so of the many low-weight reads of run 3 only about every
+    tenth could ever be drawn. The random numbers are now double precision, and a test checks it.
+  - A few reads (0.3 to 2 percent, depending on the run) have no open-pore current in the pod5
+    file. Dividing by it made their whole window empty, and the notebook then filled it with
+    one constant value but kept the label. These reads are now left out and counted.
+  - For model A, run 2 seq1/3/4/5 and run 3 seq4/5 were counted as "unknown bodies", although
+    they carry the same bodies as run 4. They now form their own group, "known body, other
+    run". In the small test model A reached 66 percent there and only 21 percent on the
+    really unknown bodies, so mixing both would have made the result look better than it is.
+  - The "best" network per experiment was the one with the highest score of a single RNA,
+    which also looks at the test reads. It is now the one with the lowest validation loss.
+  - The learning rate was only halved after three bad epochs, not two as planned, and the
+    initial weights were not seeded. Both are fixed.

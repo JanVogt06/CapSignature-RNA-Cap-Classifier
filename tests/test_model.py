@@ -74,3 +74,16 @@ def test_draw_reads_follows_the_weights():
                        torch.Generator().manual_seed(0))
     assert set(drawn.tolist()) == {5, 7}
     assert (drawn == 7).float().mean() == pytest.approx(0.9, abs=0.02)
+
+
+def test_draw_reads_can_reach_neighbouring_rows_of_low_weight():
+    """Rows of low weight next to a heavy row are not skipped by rounding.
+
+    With single-precision random numbers only every tenth of these rows could be drawn, so
+    two neighbouring rows would never both appear.
+    """
+    rows = torch.arange(2_000_001)
+    weights = torch.ones(len(rows))
+    weights[-1] = 1.6e8
+    drawn = draw_reads(rows, weights, 2_000_000, torch.Generator().manual_seed(0)).unique()
+    assert (drawn[:-1].diff() == 1).any()

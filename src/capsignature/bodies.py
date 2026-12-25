@@ -45,6 +45,22 @@ def list_rnas(references: Mapping[str, Path], body_start: Mapping[str, int]) -> 
     return pd.DataFrame(rows)
 
 
+def kind_of_rna(bodies: pd.Series, trained: pd.Series) -> pd.Series:
+    """Say for every RNA whether a model has seen it, only its body, or neither.
+
+    Args:
+        bodies: Body of every RNA (the ``body`` column of :func:`list_rnas`).
+        trained: True for every RNA the model was trained on, with the same index.
+
+    Returns:
+        ``known`` for trained RNAs, ``known body, other run`` for RNAs whose body was trained
+        on in another run, and ``unknown`` for all others, with the same index.
+    """
+    body_known = bodies.isin(bodies[trained])
+    return pd.Series(np.select([trained, body_known], ["known", "known body, other run"],
+                               "unknown"), index=bodies.index)
+
+
 def same_cap_test(values: Sequence[float], caps: Sequence[str]) -> tuple[float, float, float]:
     """Test whether bodies with the same cap are more similar than expected by chance.
 

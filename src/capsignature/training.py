@@ -54,8 +54,10 @@ def draw_reads(rows: Tensor, weights: Tensor, count: int, generator: torch.Gener
         The drawn rows.
     """
     limits = weights.double().cumsum(0)
-    drawn = torch.rand(count, device=rows.device, generator=generator) * limits[-1]
-    return rows[torch.searchsorted(limits, drawn.double()).clamp(max=len(rows) - 1)]
+    # Double precision: float32 random numbers have only 2**24 steps, so with millions of
+    # rows only every n-th row of a low weight could ever be drawn.
+    drawn = torch.rand(count, device=rows.device, generator=generator, dtype=torch.float64)
+    return rows[torch.searchsorted(limits, drawn * limits[-1]).clamp(max=len(rows) - 1)]
 
 
 def train_model(
@@ -76,9 +78,10 @@ def train_model(
     """Train the model until the validation loss stops improving.
 
     Every epoch draws ``epoch_reads`` reads from the training rows with the given weights.
-    The learning rate is halved after two epochs without improvement, and training stops
-    after ``patience`` epochs without improvement. At the end the model holds the weights of
-    its best epoch.
+    The learning rate is halved after every two epochs without improvement, and training
+    stops after ``patience`` epochs without improvement. At the end the model holds the
+    weights of its best epoch. The initial weights are not touched: seed the random numbers
+    before the model is created.
 
     Args:
         model: The network; it is moved to the device of ``signals``.
@@ -93,18 +96,21 @@ def train_model(
         weight_decay: Weight decay of AdamW.
         max_epochs: Highest number of epochs.
         patience: Epochs without improvement before training stops.
-        seed: Seed for the initial weights and for the drawn reads.
+        seed: Seed for the drawn reads and for dropout.
 
     Returns:
         One row per epoch with the mean training loss, the validation loss, the learning rate
         and the duration in seconds.
+
+    Raises:
+        ValueError: If the validation loss was never a finite number.
     """
     device = signals.device
     torch.manual_seed(seed)
     generator = torch.Generator(device=device).manual_seed(seed)
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=2)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=1)
     best_loss, best_state, waited, history = float("inf"), None, 0, []
     for epoch in range(1, max_epochs + 1):
         start = time.time()
@@ -131,6 +137,8 @@ def train_model(
             waited += 1
             if waited >= patience:
                 break
+    if best_state is None:
+        raise ValueError("the validation loss was never finite, check the input for NaN")
     model.load_state_dict(best_state)
     return pd.DataFrame(history)
 
