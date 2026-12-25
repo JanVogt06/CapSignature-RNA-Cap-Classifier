@@ -14,6 +14,22 @@ import pod5
 import pysam
 
 from capsignature.alignment import query_bases_before
+from capsignature.signal import base_starts
+
+
+def _is_reliable(read: pysam.AlignedSegment, min_mapq: int) -> bool:
+    """Check whether a record has a reliable cap label and its own signal.
+
+    Args:
+        read: BAM record with the dorado tags.
+        min_mapq: Lowest mapping quality to keep.
+
+    Returns:
+        True for primary forward-strand alignments with a mapping quality of at least
+        ``min_mapq`` that are not a part of a split read (``pi`` tag).
+    """
+    return not (read.is_secondary or read.is_supplementary or read.is_reverse
+                or read.mapping_quality < min_mapq or read.has_tag("pi"))
 
 
 def collect_reads(
@@ -39,8 +55,7 @@ def collect_reads(
     rows = []
     with pysam.AlignmentFile(str(bam_path), threads=8) as bam:
         for read in bam.fetch(contig):
-            if (read.is_secondary or read.is_supplementary or read.is_reverse
-                    or read.mapping_quality < min_mapq or read.has_tag("pi")):
+            if not _is_reliable(read, min_mapq):
                 continue
             bases_before = query_bases_before(read.cigartuples, read.reference_start, body_start)
             if bases_before is None:
@@ -56,6 +71,38 @@ def collect_reads(
         "read_id", "contig", "file", "ts", "ns", "mv", "sm", "sd", "sv",
         "polya_start", "polya_end", "sequence", "bases_before",
     ])
+
+
+def collect_end_durations(
+    bam_path: Path, contig: str, anchor: int, min_mapq: int = 20
+) -> np.ndarray:
+    """Measure how long the last part of each RNA takes, from a fixed base to the read end.
+
+    The same reads as in :func:`collect_reads` are used, as long as the anchor base lies
+    inside the alignment.
+
+    Args:
+        bam_path: Indexed BAM with the dorado tags.
+        contig: Name of the construct in the reference.
+        anchor: 0-based reference position of the base where the measurement starts.
+        min_mapq: Lowest mapping quality to keep.
+
+    Returns:
+        Number of signal samples from the start of the anchor base to the end of the read,
+        one value per read.
+    """
+    durations = []
+    with pysam.AlignmentFile(str(bam_path), threads=8) as bam:
+        for read in bam.fetch(contig):
+            if not _is_reliable(read, min_mapq) or read.reference_start > anchor:
+                continue
+            index = query_bases_before(read.cigartuples, read.reference_start, anchor)
+            if index is None:
+                continue
+            starts = base_starts(read.get_tag("mv"), read.get_tag("ts"))
+            # The signal runs 3' to 5', the read sequence 5' to 3'.
+            durations.append(read.get_tag("ns") - starts[len(starts) - 1 - index])
+    return np.array(durations, dtype=np.int64)
 
 
 def collect_read_stats(bam_path: Path, contig: str, body_start: int) -> pd.DataFrame:

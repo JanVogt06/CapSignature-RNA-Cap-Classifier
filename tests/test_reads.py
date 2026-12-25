@@ -10,7 +10,13 @@ import pod5
 import pysam
 import pytest
 
-from capsignature.reads import collect_read_stats, collect_reads, load_signal_ends, read_timing
+from capsignature.reads import (
+    collect_end_durations,
+    collect_read_stats,
+    collect_reads,
+    load_signal_ends,
+    read_timing,
+)
 
 CONTIG = "seq"
 READ_IDS = [str(uuid.UUID(int=number)) for number in range(1, 4)]
@@ -88,6 +94,20 @@ def test_collect_reads_keeps_only_reliable_reads(bam_path: Path):
     assert read["bases_before"] == 2
     assert (read["ts"], read["ns"], read["polya_start"]) == (100, 145, -1)
     np.testing.assert_array_equal(read["mv"], [6, 1, 0, 1])
+
+
+def test_collect_end_durations(bam_path: Path):
+    """The time runs from the anchor base to the read end, only for reliable reads."""
+    # The good read starts at position 8. Its two signal bases start at samples 100 and 112,
+    # the later one is the first base of the read.
+    assert collect_end_durations(bam_path, CONTIG, anchor=8).tolist() == [145 - 112]
+    assert collect_end_durations(bam_path, CONTIG, anchor=9).tolist() == [145 - 100]
+
+
+def test_collect_end_durations_needs_aligned_anchor(bam_path: Path):
+    """Reads whose alignment starts after the anchor base are left out."""
+    # Only "ends_before_body" covers position 1, the good read starts at position 8.
+    assert collect_end_durations(bam_path, CONTIG, anchor=1).tolist() == [145 - 100]
 
 
 def test_collect_read_stats_covers_all_primary_reads(bam_path: Path):
