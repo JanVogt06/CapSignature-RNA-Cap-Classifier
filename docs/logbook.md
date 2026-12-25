@@ -405,3 +405,28 @@ What I did, what worked and what did not.
 - The same RNAs are about a quarter to a third faster in run 1a than in run 2. So the run has a
   big influence, and I can't mix the runs without a correction.
 - The code to compare bodies is now in `capsignature.bodies`, so the notebook stays short.
+
+## A classifier on the signal end
+
+- Height and duration are single numbers. A model can use the whole signal end of every read, so
+  notebook 06 trains one.
+- The plan: train on run 4 alone and test it on the other runs with their other bodies, then train
+  on all runs, once with a random split of the reads and four times with a whole group of bodies
+  left out. All reads with a reliable cap label are used, as in notebooks 04 and 05.
+- I wanted to know whether a bigger network helps, so every experiment is repeated with
+  ResNet-18, 34, 50, 101 and 152. That is 30 trainings in one notebook.
+- The input is the last 300 samples of a read, about eight bases. Every read is divided by its own
+  open-pore current. This removes most of the difference between runs that I found in notebook 04.
+- My first plan was to run every epoch over all 25 million reads. That does not make sense here:
+  every body counts the same in the end, so run 3 with its 18 million reads would use most of the
+  compute without adding anything. Instead each epoch draws a million reads from a distribution in
+  which every cap and every body is equally likely. Over the epochs the model still sees all reads.
+- I also wanted to store the windows as one big file first. That was not needed either: loading
+  them takes a few minutes and they fit into memory.
+- The trained networks go to the derived folder (`data/models`), not into the repo and not next to
+  the raw data.
+- The network code is in `capsignature.model` (the five ResNet depths) and `capsignature.training`
+  (drawing reads, training, prediction, accuracy per RNA), with tests.
+- I tested the notebook on run 2 only, with 1500 reads per RNA and two epochs. It ran through in
+  half a minute. Even there the pattern was visible: about 75 to 80 percent on known bodies and
+  around chance on unknown ones. The real run has to show whether that stays true.
